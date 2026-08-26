@@ -3,7 +3,7 @@
 import { useAppStore } from '@/lib/store';
 import { useAuthStore } from '@/lib/auth';
 import { motion, AnimatePresence } from 'framer-motion';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import * as dataService from '@/lib/dataService';
 import { DbAttendance, DbAttendanceLog } from '@/lib/supabase';
 
@@ -29,6 +29,9 @@ export default function AttendanceView() {
   
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('all');
+
+  const [statModalCategory, setStatModalCategory] = useState<string | null>(null);
+  const [statModalSearch, setStatModalSearch] = useState('');
 
   // Live timer tick
   useEffect(() => {
@@ -198,6 +201,63 @@ export default function AttendanceView() {
   teamAttendance.forEach(t => totalWorkingMs += t.workingMs);
   const avgWorkingMs = presentCount > 0 ? totalWorkingMs / presentCount : 0;
 
+  const modalFilteredEmployees = useMemo(() => {
+    if (!statModalCategory) return [];
+
+    let list = teamAttendance;
+
+    if (statModalCategory === 'present') {
+      list = teamAttendance.filter(t => ['present', 'late', 'on_break', 'checked_out', 'wfh', 'company_wfh'].includes(t.status) || t.checkInTime);
+    } else if (statModalCategory === 'absent') {
+      list = teamAttendance.filter(t => t.status === 'absent' && !t.checkInTime);
+    } else if (statModalCategory === 'late') {
+      list = teamAttendance.filter(t => t.isLate || t.status === 'late');
+    } else if (statModalCategory === 'on_break') {
+      list = teamAttendance.filter(t => t.status === 'on_break');
+    } else if (statModalCategory === 'checked_out') {
+      list = teamAttendance.filter(t => t.status === 'checked_out');
+    } else if (statModalCategory === 'avg_hrs') {
+      list = teamAttendance.filter(t => t.workingMs > 0);
+    }
+
+    if (statModalSearch.trim()) {
+      const q = statModalSearch.toLowerCase();
+      list = list.filter(
+        t => t.member.full_name.toLowerCase().includes(q) ||
+             t.department.toLowerCase().includes(q) ||
+             t.designation.toLowerCase().includes(q)
+      );
+    }
+
+    return list;
+  }, [teamAttendance, statModalCategory, statModalSearch]);
+
+  const getModalCategoryTitle = (category: string, count: number) => {
+    switch (category) {
+      case 'present': return `Present Employees (${count})`;
+      case 'absent': return `Absent Employees (${count})`;
+      case 'late': return `Late Employees (${count})`;
+      case 'on_break': return `Employees On Break (${count})`;
+      case 'checked_out': return `Checked Out Employees (${count})`;
+      case 'avg_hrs': return `Working Employees (${count})`;
+      case 'total': return `Total Team Members (${count})`;
+      default: return `Employees (${count})`;
+    }
+  };
+
+  const getModalCategoryIcon = (category: string) => {
+    switch (category) {
+      case 'present': return '🟢';
+      case 'absent': return '⚫';
+      case 'late': return '🟠';
+      case 'on_break': return '☕';
+      case 'checked_out': return '🔴';
+      case 'avg_hrs': return '⏱️';
+      case 'total': return '👥';
+      default: return '📋';
+    }
+  };
+
   const handleAction = async (userId: string, action: 'check_in' | 'check_out' | 'break' | 'resume' | 'absent') => {
     try {
       if (action === 'check_in') {
@@ -286,17 +346,28 @@ export default function AttendanceView() {
       {/* Today's Summary Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-7 gap-3">
         {[
-          { label: 'Total Team', value: totalEmployees, color: '#3b82f6' },
-          { label: 'Present', value: presentCount, color: '#10b981' },
-          { label: 'Absent', value: absentCount, color: '#71717a' },
-          { label: 'Late', value: lateCount, color: '#f59e0b' },
-          { label: 'On Break', value: onBreakCount, color: '#d97706' },
-          { label: 'Checked Out', value: checkedOutCount, color: '#f43f5e' },
-          { label: 'Avg Hrs', value: formatDuration(avgWorkingMs), color: '#8b5cf6' },
+          { label: 'Total Team', value: totalEmployees, color: '#3b82f6', category: 'total' },
+          { label: 'Present', value: presentCount, color: '#10b981', category: 'present' },
+          { label: 'Absent', value: absentCount, color: '#71717a', category: 'absent' },
+          { label: 'Late', value: lateCount, color: '#f59e0b', category: 'late' },
+          { label: 'On Break', value: onBreakCount, color: '#d97706', category: 'on_break' },
+          { label: 'Checked Out', value: checkedOutCount, color: '#f43f5e', category: 'checked_out' },
+          { label: 'Avg Hrs', value: formatDuration(avgWorkingMs), color: '#8b5cf6', category: 'avg_hrs' },
         ].map(stat => (
-          <motion.div key={stat.label} whileHover={{ y: -2 }} className="glass-card p-4 flex flex-col items-center justify-center text-center shadow-sm rounded-xl">
+          <motion.div
+            key={stat.label}
+            whileHover={{ y: -3, scale: 1.02 }}
+            whileTap={{ scale: 0.97 }}
+            onClick={() => {
+              setStatModalCategory(stat.category);
+              setStatModalSearch('');
+            }}
+            className="glass-card p-4 flex flex-col items-center justify-center text-center shadow-sm rounded-xl cursor-pointer hover:border-purple-500/40 transition-all group relative"
+            title={`Click to view list of ${stat.label}`}
+          >
             <span className="text-2xl font-bold mb-1" style={{ color: stat.color }}>{stat.value}</span>
             <span className="text-[10px] font-semibold uppercase tracking-wider" style={{ color: mutedColor }}>{stat.label}</span>
+            <span className="text-[9px] mt-1 opacity-0 group-hover:opacity-100 transition-opacity text-purple-400 font-medium">Click for list 👁️</span>
           </motion.div>
         ))}
       </div>
@@ -320,12 +391,11 @@ export default function AttendanceView() {
           <select value={filter} onChange={e => setFilter(e.target.value)} className="input-field max-w-xs text-sm">
             <option value="all">All Statuses</option>
             <option value="present">Present</option>
+            <option value="wfh">Work From Home (WFH)</option>
             <option value="late">Late</option>
             <option value="on_break">On Break</option>
             <option value="checked_out">Checked Out</option>
             <option value="absent">Absent</option>
-            <option value="paid_leave">Paid Leave</option>
-            <option value="unpaid_leave">Unpaid Leave</option>
           </select>
         </div>
       </div>
@@ -618,6 +688,106 @@ export default function AttendanceView() {
                   <button type="submit" disabled={submittingLeave} className="w-1/2 btn-primary py-2.5 text-xs font-bold shadow-md">{submittingLeave ? 'Submitting...' : 'Submit Request'}</button>
                 </div>
               </form>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* ─── STAT DETAILS POPUP MODAL ─── */}
+      <AnimatePresence>
+        {statModalCategory && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="w-full max-w-lg glass-card p-6 rounded-2xl shadow-2xl relative border flex flex-col max-h-[85vh]"
+              style={{ background: isDark ? '#14141f' : '#ffffff', borderColor: isDark ? '#2a2a3a' : '#e5e2f0' }}
+            >
+              <div className="flex justify-between items-center pb-3 border-b" style={{ borderColor: isDark ? '#2a2a3a' : '#e5e2f0' }}>
+                <div>
+                  <h3 className="text-lg font-bold flex items-center gap-2" style={{ color: textColor }}>
+                    <span>{getModalCategoryIcon(statModalCategory)}</span>
+                    <span>{getModalCategoryTitle(statModalCategory, modalFilteredEmployees.length)}</span>
+                  </h3>
+                  <p className="text-xs mt-0.5" style={{ color: mutedColor }}>
+                    Daily breakdown for {displayDateStr}
+                  </p>
+                </div>
+                <button
+                  onClick={() => setStatModalCategory(null)}
+                  className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-black/10 dark:hover:bg-white/10 text-gray-500 font-bold"
+                >
+                  ✕
+                </button>
+              </div>
+
+              {/* Search inside modal */}
+              <div className="py-3">
+                <input
+                  type="text"
+                  placeholder="Search name or department..."
+                  value={statModalSearch}
+                  onChange={e => setStatModalSearch(e.target.value)}
+                  className="input-field w-full text-xs"
+                />
+              </div>
+
+              {/* Employee List */}
+              <div className="flex-1 overflow-y-auto space-y-2 pr-1 divide-y divide-black/5 dark:divide-white/5">
+                {modalFilteredEmployees.length === 0 ? (
+                  <div className="py-8 text-center text-xs" style={{ color: mutedColor }}>
+                    No employees found for this category.
+                  </div>
+                ) : (
+                  modalFilteredEmployees.map((t) => (
+                    <div key={t.member.id} className="pt-2.5 pb-2 flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-3 min-w-0">
+                        {t.member.avatar_url ? (
+                          <img src={t.member.avatar_url} className="w-9 h-9 rounded-full object-cover shadow-sm flex-shrink-0" />
+                        ) : (
+                          <span className="w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold text-white shadow-sm flex-shrink-0" style={{ background: 'linear-gradient(135deg, #9333ea, #06b6d4)' }}>
+                            {t.member.full_name?.charAt(0)?.toUpperCase() || '?'}
+                          </span>
+                        )}
+                        <div className="min-w-0">
+                          <p className="text-xs font-bold truncate" style={{ color: textColor }}>
+                            {t.member.full_name}
+                          </p>
+                          <p className="text-[10px] truncate" style={{ color: mutedColor }}>
+                            {t.department} • {t.designation}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2 flex-shrink-0 text-right">
+                        <div>
+                          {getStatusBadge(t.status)}
+                          {t.checkInTime && (
+                            <p className="text-[10px] font-mono mt-0.5" style={{ color: mutedColor }}>
+                              In: {t.checkInTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                            </p>
+                          )}
+                          {t.isLate && (
+                            <p className="text-[10px] font-semibold text-rose-500">
+                              Late {t.lateMinutes}m
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+
+              <div className="pt-3 border-t flex justify-end" style={{ borderColor: isDark ? '#2a2a3a' : '#e5e2f0' }}>
+                <button
+                  onClick={() => setStatModalCategory(null)}
+                  className="btn-primary text-xs px-4 py-2 font-bold"
+                >
+                  Close
+                </button>
+              </div>
             </motion.div>
           </div>
         )}

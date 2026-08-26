@@ -25,12 +25,11 @@ function formatHoursNumber(ms: number) {
 
 const COLORS = {
   present: '#10b981',
+  wfh: '#06b6d4',
   late: '#f59e0b',
   half_day: '#eab308',
   absent: '#f43f5e',
   leave: '#a855f7',
-  paid_leave: '#10b981',
-  unpaid_leave: '#ef4444',
   on_break: '#06b6d4',
   checked_out: '#3b82f6',
 };
@@ -1376,11 +1375,10 @@ export default function HRManagementView() {
                     >
                       <option value="all">All Today's Statuses</option>
                       <option value="present">Present Today</option>
+                      <option value="wfh">Work From Home (WFH) Today</option>
                       <option value="late">Late Today</option>
                       <option value="half_day">Half Day Today</option>
                       <option value="absent">Absent Today</option>
-                      <option value="paid_leave">Paid Leave Today</option>
-                      <option value="unpaid_leave">Unpaid Leave Today</option>
                       <option value="leave">On Leave Today</option>
                     </select>
                   </div>
@@ -2399,11 +2397,10 @@ export default function HRManagementView() {
                     className="input-field w-full text-xs font-bold"
                   >
                     <option value="present">🟢 Present</option>
+                    <option value="wfh">🏠 Work From Home (WFH)</option>
                     <option value="half_day">🟡 Half Day</option>
                     <option value="late">🟠 Late</option>
                     <option value="absent">🔴 Absent</option>
-                    <option value="paid_leave">🌴 Paid Leave</option>
-                    <option value="unpaid_leave">🚫 Unpaid Leave</option>
                     <option value="leave">🏖️ On Leave</option>
                     <option value="on_break">☕ On Break</option>
                     <option value="checked_out">🔵 Checked Out</option>
@@ -2411,7 +2408,7 @@ export default function HRManagementView() {
                 </div>
 
                 {/* Check In & Check Out Times (only if not absent or on leave) */}
-                {editStatus !== 'absent' && editStatus !== 'leave' && editStatus !== 'paid_leave' && editStatus !== 'unpaid_leave' && (
+                {editStatus !== 'absent' && editStatus !== 'leave' && (
                   <div className="grid grid-cols-2 gap-3">
                     <div>
                       <label className="block text-xs font-bold mb-1" style={{ color: textColor }}>Check In Time</label>

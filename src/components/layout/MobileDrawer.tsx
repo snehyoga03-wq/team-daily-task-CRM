@@ -9,7 +9,6 @@ const navItems: { id: View; label: string; icon: string; category?: string }[] =
   { id: 'tasks', label: 'Tasks', icon: '✅' },
   { id: 'calendar', label: 'Calendar', icon: '📅' },
   { id: 'crm', label: 'CRM Pipeline', icon: '💼' },
-  { id: 'leads', label: 'Leads Directory', icon: '🎯' },
   { id: 'team', label: 'Team Members', icon: '👥' },
   { id: 'attendance', label: 'Attendance', icon: '📋' },
   { id: 'focus', label: 'Focus Mode', icon: '🧘' },

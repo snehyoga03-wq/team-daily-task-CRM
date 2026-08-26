@@ -23,12 +23,15 @@ CREATE INDEX IF NOT EXISTS idx_attendance_logs_user_date ON public.attendance_lo
 -- 4. Set up Row Level Security (RLS) for attendance_logs
 ALTER TABLE public.attendance_logs ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Authenticated users can read all attendance_logs" ON public.attendance_logs;
 CREATE POLICY "Authenticated users can read all attendance_logs" 
 ON public.attendance_logs FOR SELECT TO authenticated USING (true);
 
+DROP POLICY IF EXISTS "Authenticated users can insert attendance_logs" ON public.attendance_logs;
 CREATE POLICY "Authenticated users can insert attendance_logs" 
 ON public.attendance_logs FOR INSERT TO authenticated WITH CHECK (true);
 
+DROP POLICY IF EXISTS "Authenticated users can update attendance_logs" ON public.attendance_logs;
 CREATE POLICY "Authenticated users can update attendance_logs" 
 ON public.attendance_logs FOR UPDATE TO authenticated USING (true);
 

@@ -121,11 +121,26 @@ ALTER TABLE public.company_wfh_declarations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.hrms_audit_logs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.leave_balances ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Auth read hr_policy_settings" ON public.hr_policy_settings;
 CREATE POLICY "Auth read hr_policy_settings" ON public.hr_policy_settings FOR SELECT TO authenticated USING (true);
+
+DROP POLICY IF EXISTS "Auth update hr_policy_settings" ON public.hr_policy_settings;
 CREATE POLICY "Auth update hr_policy_settings" ON public.hr_policy_settings FOR UPDATE TO authenticated USING (true);
+
+DROP POLICY IF EXISTS "Auth read company_wfh" ON public.company_wfh_declarations;
 CREATE POLICY "Auth read company_wfh" ON public.company_wfh_declarations FOR SELECT TO authenticated USING (true);
+
+DROP POLICY IF EXISTS "Auth insert company_wfh" ON public.company_wfh_declarations;
 CREATE POLICY "Auth insert company_wfh" ON public.company_wfh_declarations FOR INSERT TO authenticated WITH CHECK (true);
+
+DROP POLICY IF EXISTS "Auth read hrms_audit" ON public.hrms_audit_logs;
 CREATE POLICY "Auth read hrms_audit" ON public.hrms_audit_logs FOR SELECT TO authenticated USING (true);
+
+DROP POLICY IF EXISTS "Auth insert hrms_audit" ON public.hrms_audit_logs;
 CREATE POLICY "Auth insert hrms_audit" ON public.hrms_audit_logs FOR INSERT TO authenticated WITH CHECK (true);
+
+DROP POLICY IF EXISTS "Auth read leave_balances" ON public.leave_balances;
 CREATE POLICY "Auth read leave_balances" ON public.leave_balances FOR SELECT TO authenticated USING (true);
+
+DROP POLICY IF EXISTS "Auth update leave_balances" ON public.leave_balances;
 CREATE POLICY "Auth update leave_balances" ON public.leave_balances FOR UPDATE TO authenticated USING (true);
