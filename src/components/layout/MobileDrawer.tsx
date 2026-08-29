@@ -8,7 +8,6 @@ const navItems: { id: View; label: string; icon: string; category?: string }[] =
   { id: 'dashboard', label: 'Dashboard', icon: '📊' },
   { id: 'tasks', label: 'Tasks', icon: '✅' },
   { id: 'calendar', label: 'Calendar', icon: '📅' },
-  { id: 'crm', label: 'CRM Pipeline', icon: '💼' },
   { id: 'team', label: 'Team Members', icon: '👥' },
   { id: 'attendance', label: 'Attendance', icon: '📋' },
   { id: 'focus', label: 'Focus Mode', icon: '🧘' },
@@ -144,6 +143,20 @@ export default function MobileDrawer() {
 
             {/* Quick Actions Row */}
             <div className="grid grid-cols-2 gap-2 p-3 border-b" style={{ borderColor: isDark ? '#2a2a3a' : '#e5e2f0' }}>
+              <button
+                onClick={() => {
+                  setMobileDrawerOpen(false);
+                  useAppStore.getState().setModalOpen('attendance');
+                }}
+                className="col-span-2 flex items-center justify-center gap-2 p-2.5 rounded-xl text-xs font-bold border transition-all"
+                style={{
+                  background: isDark ? 'rgba(139,92,246,0.15)' : 'rgba(147,51,234,0.08)',
+                  borderColor: isDark ? 'rgba(139,92,246,0.3)' : 'rgba(147,51,234,0.2)',
+                  color: '#a855f7',
+                }}
+              >
+                <span>⏰ Attendance Check-In / Out</span>
+              </button>
               <button
                 onClick={() => {
                   setMobileDrawerOpen(false);

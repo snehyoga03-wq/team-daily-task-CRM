@@ -61,7 +61,7 @@ export default function Header() {
           whileHover={{ scale: 1.05 }}
           whileTap={{ scale: 0.95 }}
           onClick={() => useAppStore.getState().setModalOpen('attendance')}
-          className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border cursor-pointer"
+          className="flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl text-xs font-bold border cursor-pointer"
           style={{
             background: isDark ? 'rgba(139,92,246,0.15)' : 'rgba(147,51,234,0.08)',
             borderColor: isDark ? 'rgba(139,92,246,0.3)' : 'rgba(147,51,234,0.2)',
@@ -70,7 +70,7 @@ export default function Header() {
           title="Attendance Check-In / Check-Out"
         >
           <span>⏰</span>
-          <span className="hidden sm:inline">Check-In / Out</span>
+          <span className="inline text-[11px] sm:text-xs">Check-In / Out</span>
         </motion.button>
 
         {/* Quick Add */}

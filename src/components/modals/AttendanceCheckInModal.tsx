@@ -43,10 +43,15 @@ export default function AttendanceCheckInModal() {
 
       console.log('[AttendanceCheckInModal] User today attendance record:', record);
 
-      // Show modal automatically if user has not checked in today
-      if (!record || !record.check_in) {
-        setShowModal(true);
-      } else if (modalOpen === 'attendance') {
+      const nowHours = new Date().getHours();
+      const isNotCheckedIn = !record || !record.check_in;
+      const isPendingCheckOut = !!record?.check_in && !record?.check_out && nowHours >= 17;
+
+      // Show modal automatically if:
+      // 1. User has not checked in today
+      // 2. User checked in, has not checked out, and it's past 5:00 PM (17:00)
+      // 3. User explicitly clicked the header button (modalOpen === 'attendance')
+      if (isNotCheckedIn || isPendingCheckOut || modalOpen === 'attendance') {
         setShowModal(true);
       } else {
         setShowModal(false);
@@ -63,12 +68,19 @@ export default function AttendanceCheckInModal() {
   useEffect(() => {
     if (currentUser) {
       checkAttendanceStatus();
+
+      // Listen for window focus to re-check when user opens or switches back to the tab
+      const handleFocus = () => {
+        checkAttendanceStatus();
+      };
+      window.addEventListener('focus', handleFocus);
+      return () => window.removeEventListener('focus', handleFocus);
     } else {
       setShowModal(false);
       setChecking(false);
       setTodayRecord(null);
     }
-  }, [currentUser?.id, dataLoaded, modalOpen]);
+  }, [currentUser, currentUser?.id, dataLoaded, modalOpen]);
 
   const handleCheckIn = async () => {
     if (!currentUser || submitting) return;
