@@ -16,21 +16,28 @@ export default function DashboardView() {
   const textColor = isDark ? '#e4e4e7' : '#1e1b2e';
   const mutedColor = isDark ? '#71717a' : '#6b6880';
 
-  const todoTasks = tasks.filter(t => t.status === 'todo').length;
-  const doneTasks = tasks.filter(t => t.status === 'done').length;
-  const urgentTasks = tasks.filter(t => t.priority === 'urgent' && t.status !== 'done').length;
+  // Filter to only the current user's tasks (exclude recurring templates)
+  const userTasks = tasks.filter(t => 
+    t.assignee_id === currentUser?.id && 
+    !(t.is_recurring && !t.source_task_id) // hide templates
+  );
+  const todoTasks = userTasks.filter(t => t.status === 'todo').length;
+  const doneTasks = userTasks.filter(t => t.status === 'done').length;
+  const inProgressTasks = userTasks.filter(t => t.status === 'in_progress').length;
+  const pendingTasks = userTasks.filter(t => t.status !== 'done').length;
+  const urgentTasks = userTasks.filter(t => t.priority === 'urgent' && t.status !== 'done').length;
   const newLeads = leads.filter(l => l.status === 'new_lead').length;
 
   const greeting = new Date().getHours() < 12 ? 'Good Morning' : new Date().getHours() < 17 ? 'Good Afternoon' : 'Good Evening';
   const userName = currentUser?.full_name?.split(' ')[0] || 'Team';
 
   const stats = [
-    { label: 'Total Tasks', value: String(tasks.length), sub: `${doneTasks} completed`, icon: '✅', color: '#8b5cf6', delta: '' },
-    { label: 'Pending', value: String(todoTasks), sub: `${urgentTasks} urgent`, icon: '⏳', color: '#f59e0b', delta: '' },
+    { label: 'My Tasks', value: String(userTasks.length), sub: `${doneTasks} completed`, icon: '✅', color: '#8b5cf6', delta: '' },
+    { label: 'Pending', value: String(pendingTasks), sub: `${urgentTasks} urgent`, icon: '⏳', color: '#f59e0b', delta: '' },
     { label: 'Focus Hours', value: '—', sub: 'Start a session', icon: '🧘', color: '#06b6d4', delta: '' },
     { label: 'CRM Leads', value: String(leads.length), sub: `${newLeads} new`, icon: '🎯', color: '#10b981', delta: '' },
     { label: 'Team', value: String(teamMembers.length), sub: 'members', icon: '👥', color: '#ec4899', delta: '' },
-    { label: 'Done Rate', value: tasks.length > 0 ? `${Math.round((doneTasks / tasks.length) * 100)}%` : '—', sub: 'completion', icon: '📈', color: '#22c55e', delta: '' },
+    { label: 'Done Rate', value: userTasks.length > 0 ? `${Math.round((doneTasks / userTasks.length) * 100)}%` : '—', sub: 'completion', icon: '📈', color: '#22c55e', delta: '' },
   ];
 
   // Smart today's tasks: carry-forward + today's tasks
@@ -42,12 +49,6 @@ export default function DashboardView() {
     !(t.is_recurring && !t.source_task_id) // hide templates
   );
   
-  // Carry-forward: overdue, not done, skip Sunday daily tasks
-  const carryForward = myTasks.filter(t => 
-    t.due_date && t.due_date < todayStr && t.status !== 'done' &&
-    !(t.recurrence_pattern === 'daily' && new Date(t.due_date + 'T00:00:00').getDay() === 0)
-  ).sort((a, b) => (a.due_date || '').localeCompare(b.due_date || ''));
-
   // Today's tasks, not done
   const todayTasksRaw = myTasks.filter(t => t.due_date === todayStr && t.status !== 'done');
   const todayOneTime = todayTasksRaw.filter(t => !t.is_recurring);
@@ -56,7 +57,6 @@ export default function DashboardView() {
   const todayMonthly = todayTasksRaw.filter(t => t.recurrence_pattern === 'monthly');
 
   const orderedTodayTasks = [
-    ...carryForward.map(t => ({ ...t, _section: '⏪ Carry Forward' })),
     ...todayOneTime.map(t => ({ ...t, _section: '📌 One-Time' })),
     ...todayDaily.map(t => ({ ...t, _section: '📅 Daily' })),
     ...todayWeekly.map(t => ({ ...t, _section: '📅 Weekly' })),

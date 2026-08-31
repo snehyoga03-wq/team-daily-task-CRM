@@ -477,7 +477,7 @@ export default function HRManagementView() {
     else if (type === 'wfh') exportData = allAttendance.filter(a => ['wfh', 'company_wfh'].includes(a.status));
     else if (type === 'overtime') exportData = allAttendance.filter(a => a.ot_hours && a.ot_hours > 0);
 
-    const uri = dataService.generateHrmsMonthlyReportCsv(type, exportData);
+    const uri = dataService.generateHrmsMonthlyReportCsv(type, exportData, teamMembers);
     const link = document.createElement('a');
     link.setAttribute('href', uri);
     link.setAttribute('download', `HRMS_${type.toUpperCase()}_Report_${todayStr}.csv`);

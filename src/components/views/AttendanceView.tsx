@@ -18,6 +18,7 @@ function formatDuration(ms: number) {
 export default function AttendanceView() {
   const { theme, teamMembers, tasks } = useAppStore();
   const { currentUser } = useAuthStore();
+  const isAdmin = currentUser?.role === 'admin' || currentUser?.role === 'founder' || currentUser?.role === 'hr';
   const isDark = theme === 'dark';
   const textColor = isDark ? '#e4e4e7' : '#1e1b2e';
   const mutedColor = isDark ? '#71717a' : '#6b6880';
@@ -182,7 +183,10 @@ export default function AttendanceView() {
     };
   });
 
-  const filteredList = teamAttendance.filter(t => {
+  // Normal users only see their own record; admins see everyone
+  const baseList = isAdmin ? teamAttendance : teamAttendance.filter(t => t.member.id === currentUser?.id);
+
+  const filteredList = baseList.filter(t => {
     if (search && !t.member.full_name.toLowerCase().includes(search.toLowerCase()) && 
         !t.department.toLowerCase().includes(search.toLowerCase())) return false;
     if (filter !== 'all' && t.status !== filter) return false;
@@ -337,9 +341,11 @@ export default function AttendanceView() {
           >
             <span>🏖️ Apply for Leave / WFH</span>
           </motion.button>
-          <motion.button whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }} onClick={exportCsv} className="btn-primary text-xs" style={{ background: isDark ? '#2a2a3a' : '#e5e2f0', color: textColor }}>
-            ⬇️ Export CSV
-          </motion.button>
+          {isAdmin && (
+            <motion.button whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }} onClick={exportCsv} className="btn-primary text-xs" style={{ background: isDark ? '#2a2a3a' : '#e5e2f0', color: textColor }}>
+              ⬇️ Export CSV
+            </motion.button>
+          )}
         </div>
       </div>
 
@@ -381,22 +387,26 @@ export default function AttendanceView() {
             onChange={e => setSelectedDate(e.target.value)}
             className="input-field max-w-xs text-sm"
           />
-          <input 
-            type="text" 
-            placeholder="Search Name or Dept..." 
-            value={search} 
-            onChange={e => setSearch(e.target.value)} 
-            className="input-field max-w-xs text-sm" 
-          />
-          <select value={filter} onChange={e => setFilter(e.target.value)} className="input-field max-w-xs text-sm">
-            <option value="all">All Statuses</option>
-            <option value="present">Present</option>
-            <option value="wfh">Work From Home (WFH)</option>
-            <option value="late">Late</option>
-            <option value="on_break">On Break</option>
-            <option value="checked_out">Checked Out</option>
-            <option value="absent">Absent</option>
-          </select>
+          {isAdmin && (
+            <>
+              <input 
+                type="text" 
+                placeholder="Search Name or Dept..." 
+                value={search} 
+                onChange={e => setSearch(e.target.value)} 
+                className="input-field max-w-xs text-sm" 
+              />
+              <select value={filter} onChange={e => setFilter(e.target.value)} className="input-field max-w-xs text-sm">
+                <option value="all">All Statuses</option>
+                <option value="present">Present</option>
+                <option value="wfh">Work From Home (WFH)</option>
+                <option value="late">Late</option>
+                <option value="on_break">On Break</option>
+                <option value="checked_out">Checked Out</option>
+                <option value="absent">Absent</option>
+              </select>
+            </>
+          )}
         </div>
       </div>
 

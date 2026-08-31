@@ -1,6 +1,7 @@
 'use client';
 
 import { useAppStore } from '@/lib/store';
+import { useAuthStore } from '@/lib/auth';
 import { motion } from 'framer-motion';
 import { useState } from 'react';
 
@@ -8,11 +9,18 @@ const daysOfWeek = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 export default function CalendarView() {
   const { theme, events, tasks } = useAppStore();
+  const { currentUser } = useAuthStore();
   const isDark = theme === 'dark';
+
+  // Filter to only the current user's tasks (exclude recurring templates)
+  const myTasks = tasks.filter(t =>
+    t.assignee_id === currentUser?.id &&
+    !(t.is_recurring && !t.source_task_id)
+  );
 
   const allEvents = [
     ...events.map(e => ({ ...e, type: 'event', isCompleted: false })),
-    ...tasks
+    ...myTasks
       .filter(t => t.due_date) // Only show tasks that explicitly have a due date
       .map(t => ({
         id: t.id,

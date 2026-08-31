@@ -398,73 +398,275 @@ export async function fetchCompanyWfhDeclarations() {
   }
 }
 
-// ─── 8. MONTHLY EXPORTABLE REPORTS GENERATOR ──────────────────────────
+function formatDurationCsv(ms: number) {
+  if (!ms || ms <= 0) return '0h 0m';
+  const totalMinutes = Math.floor(ms / 60000);
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  return `${hours}h ${minutes}m`;
+}
 
-export function generateHrmsMonthlyReportCsv(type: 'attendance' | 'late_fines' | 'leave' | 'wfh' | 'overtime', data: any[]) {
+export function generateHrmsMonthlyReportCsv(
+  type: 'attendance' | 'late_fines' | 'leave' | 'wfh' | 'overtime',
+  data: any[],
+  allUsers?: any[]
+) {
   let headers: string[] = [];
   let rows: string[][] = [];
 
-  if (type === 'attendance') {
-    headers = ['Employee Name', 'Date', 'Status', 'Check In', 'Check Out', 'Late (Mins)', 'Notes'];
-    rows = data.map(row => [
-      row.user?.full_name || 'N/A',
-      row.date,
-      row.status,
-      row.check_in ? new Date(row.check_in).toLocaleTimeString() : '-',
-      row.check_out ? new Date(row.check_out).toLocaleTimeString() : '-',
-      row.late_minutes ? String(row.late_minutes) : '0',
-      row.notes || ''
-    ]);
-  } else if (type === 'late_fines') {
-    headers = ['Employee Name', 'Date', 'Check In Time', 'Late Minutes', 'Deduction Amount (₹)', 'Late Count This Month', 'Escalation Status'];
-    rows = data.map(row => {
-      const lateMins = row.late_minutes || 0;
-      const fineVal = row.fine_amount !== undefined && row.fine_amount !== null ? row.fine_amount : (lateMins * 1.0);
-      return [
-        row.user?.full_name || 'N/A',
-        row.date,
-        row.check_in ? new Date(row.check_in).toLocaleTimeString() : '-',
-        String(lateMins),
-        `₹${fineVal}`,
-        String(row.late_count || 1),
-        row.notes || (row.status === 'half_day' ? 'Half Day Escalation' : 'Standard Deduction')
-      ];
+  // Group data by User / Employee so each employee gets exactly ONE row
+  const userMap = new Map<string, { userId: string; userName: string; department: string; designation: string; records: any[] }>();
+
+  // If allUsers is provided, initialize all employees in the map
+  if (allUsers && Array.isArray(allUsers) && allUsers.length > 0) {
+    allUsers.forEach(u => {
+      userMap.set(u.id, {
+        userId: u.id,
+        userName: u.full_name || 'Unknown Employee',
+        department: u.department || 'General',
+        designation: u.designation || u.role || 'Employee',
+        records: []
+      });
     });
-  } else if (type === 'leave') {
-    headers = ['Employee Name', 'Leave Type', 'Category', 'Start Date', 'End Date', 'Days', 'Reason', 'Status'];
-    rows = data.map(row => [
-      row.user?.full_name || 'N/A',
-      row.leave_type,
-      row.category || 'planned',
-      row.start_date,
-      row.end_date,
-      String(row.total_days || 1),
-      row.reason,
-      row.status
-    ]);
-  } else if (type === 'wfh') {
-    headers = ['Employee Name', 'WFH Type', 'Date / Period', 'Reason / Emergency Trigger', 'Planned Work Summary', 'Status'];
-    rows = data.map(row => [
-      row.user?.full_name || 'N/A',
-      row.type || 'Employee Request',
-      row.date || `${row.start_date} to ${row.end_date}`,
-      row.reason,
-      row.planned_work || '-',
-      row.status || 'Approved'
-    ]);
-  } else if (type === 'overtime') {
-    headers = ['Employee Name', 'Date', 'Closing Time', 'Check Out Time', 'Overtime Hours', 'Approved Status'];
-    rows = data.map(row => [
-      row.user?.full_name || 'N/A',
-      row.date,
-      row.closing_time || '18:30',
-      row.check_out ? new Date(row.check_out).toLocaleTimeString() : '-',
-      `${row.ot_hours || 0} hrs`,
-      row.status || 'Verified'
-    ]);
   }
 
-  const csvContent = 'data:text/csv;charset=utf-8,' + headers.join(',') + '\n' + rows.map(e => e.map(val => `"${val}"`).join(',')).join('\n');
+  // Populate records for each user
+  if (Array.isArray(data)) {
+    data.forEach(item => {
+      const userName = item.user?.full_name || item.full_name || item.user_name || 'Unknown Employee';
+      const userId = item.user_id || item.user?.id || userName;
+      const dept = item.user?.department || item.department || 'General';
+      const desig = item.user?.designation || item.designation || 'Employee';
+
+      if (!userMap.has(userId)) {
+        userMap.set(userId, {
+          userId,
+          userName,
+          department: dept,
+          designation: desig,
+          records: []
+        });
+      }
+      userMap.get(userId)!.records.push(item);
+    });
+  }
+
+  const userEntries = Array.from(userMap.values());
+
+  if (type === 'attendance') {
+    headers = [
+      'Employee Name',
+      'Department',
+      'Designation',
+      'Total Days Logged',
+      'Present Days',
+      'Late Days',
+      'Half Days',
+      'Absent Days',
+      'Leave Days',
+      'WFH Days',
+      'Total Working Hours',
+      'Total Late Fines (₹)',
+      'Total OT (Hrs)'
+    ];
+
+    rows = userEntries.map(emp => {
+      const records = emp.records;
+      const totalDays = records.length;
+      const presentDays = records.filter(r => ['present', 'checked_out'].includes(r.status)).length;
+      const lateDays = records.filter(r => r.status === 'late' || (r.late_minutes && r.late_minutes > 0)).length;
+      const halfDays = records.filter(r => r.status === 'half_day').length;
+      const absentDays = records.filter(r => r.status === 'absent').length;
+      const leaveDays = records.filter(r => ['leave', 'paid_leave', 'unpaid_leave'].includes(r.status)).length;
+      const wfhDays = records.filter(r => ['wfh', 'company_wfh'].includes(r.status)).length;
+
+      let totalWorkingMs = 0;
+      records.forEach(r => {
+        if (r.check_in && r.check_out) {
+          const diff = new Date(r.check_out).getTime() - new Date(r.check_in).getTime();
+          if (diff > 0) totalWorkingMs += diff;
+        }
+      });
+
+      let totalFines = 0;
+      records.forEach(r => {
+        const lateMins = r.late_minutes || 0;
+        const fineVal = r.fine_amount !== undefined && r.fine_amount !== null ? r.fine_amount : (lateMins * 1.0);
+        totalFines += fineVal;
+      });
+
+      let totalOtHours = 0;
+      records.forEach(r => {
+        totalOtHours += (r.ot_hours || 0);
+      });
+
+      return [
+        emp.userName,
+        emp.department,
+        emp.designation,
+        String(totalDays),
+        String(presentDays),
+        String(lateDays),
+        String(halfDays),
+        String(absentDays),
+        String(leaveDays),
+        String(wfhDays),
+        formatDurationCsv(totalWorkingMs),
+        `₹${totalFines}`,
+        `${totalOtHours} hrs`
+      ];
+    });
+
+  } else if (type === 'late_fines') {
+    headers = [
+      'Employee Name',
+      'Department',
+      'Designation',
+      'Late Mark Occurrences',
+      'Half Day Escalations',
+      'Total Late Minutes',
+      'Total Fine Deduction (₹)',
+      'Deduction Status'
+    ];
+
+    rows = userEntries.map(emp => {
+      const records = emp.records;
+      const lateCount = records.filter(r => r.status === 'late' || (r.late_minutes && r.late_minutes > 0)).length;
+      const halfDayCount = records.filter(r => r.status === 'half_day').length;
+
+      let totalLateMins = 0;
+      let totalFine = 0;
+      records.forEach(r => {
+        const lateMins = r.late_minutes || 0;
+        const fineVal = r.fine_amount !== undefined && r.fine_amount !== null ? r.fine_amount : (lateMins * 1.0);
+        totalLateMins += lateMins;
+        totalFine += fineVal;
+      });
+
+      const status = totalFine > 0 ? `Fine Applied (₹${totalFine})` : 'No Fines';
+
+      return [
+        emp.userName,
+        emp.department,
+        emp.designation,
+        String(lateCount),
+        String(halfDayCount),
+        String(totalLateMins),
+        `₹${totalFine}`,
+        status
+      ];
+    });
+
+  } else if (type === 'leave') {
+    headers = [
+      'Employee Name',
+      'Department',
+      'Designation',
+      'Total Applications',
+      'Approved Leaves',
+      'Pending Approvals',
+      'Rejected Leaves',
+      'Total Days Taken',
+      'Leave Types Used'
+    ];
+
+    rows = userEntries.map(emp => {
+      const records = emp.records;
+      const totalApps = records.length;
+      const approved = records.filter(r => r.status === 'approved').length;
+      const pending = records.filter(r => r.status === 'pending' || r.status === 'dept_head_approved').length;
+      const rejected = records.filter(r => r.status === 'rejected').length;
+
+      let totalDaysTaken = 0;
+      records.forEach(r => {
+        if (r.status === 'approved') {
+          totalDaysTaken += (r.total_days || 1);
+        }
+      });
+
+      const uniqueTypes = Array.from(new Set(records.map(r => r.leave_type).filter(Boolean)));
+      const typesUsed = uniqueTypes.length > 0 ? uniqueTypes.join(', ') : 'None';
+
+      return [
+        emp.userName,
+        emp.department,
+        emp.designation,
+        String(totalApps),
+        String(approved),
+        String(pending),
+        String(rejected),
+        String(totalDaysTaken),
+        typesUsed
+      ];
+    });
+
+  } else if (type === 'wfh') {
+    headers = [
+      'Employee Name',
+      'Department',
+      'Designation',
+      'Total WFH Days',
+      'Employee Requested WFH',
+      'Company Emergency WFH',
+      'WFH Status'
+    ];
+
+    rows = userEntries.map(emp => {
+      const records = emp.records;
+      const empWfh = records.filter(r => r.status === 'wfh' || r.type === 'Employee Request').length;
+      const compWfh = records.filter(r => r.status === 'company_wfh' || r.type === 'Company WFH').length;
+      const totalWfh = records.length > 0 ? records.length : (empWfh + compWfh);
+      const status = totalWfh > 0 ? 'Approved' : 'No WFH';
+
+      return [
+        emp.userName,
+        emp.department,
+        emp.designation,
+        String(totalWfh),
+        String(empWfh),
+        String(compWfh),
+        status
+      ];
+    });
+
+  } else if (type === 'overtime') {
+    headers = [
+      'Employee Name',
+      'Department',
+      'Designation',
+      'Total OT Sessions',
+      'Total Overtime Hours',
+      'Average OT / Session (Hrs)',
+      'Approval Status'
+    ];
+
+    rows = userEntries.map(emp => {
+      const records = emp.records.filter(r => (r.ot_hours && r.ot_hours > 0));
+      const otSessions = records.length;
+      let totalOtHours = 0;
+      records.forEach(r => {
+        totalOtHours += (r.ot_hours || 0);
+      });
+
+      const avgOt = otSessions > 0 ? (totalOtHours / otSessions).toFixed(1) : '0';
+      const status = otSessions > 0 ? 'Verified' : 'No OT';
+
+      return [
+        emp.userName,
+        emp.department,
+        emp.designation,
+        String(otSessions),
+        `${totalOtHours} hrs`,
+        `${avgOt} hrs`,
+        status
+      ];
+    });
+  }
+
+  const csvContent = 'data:text/csv;charset=utf-8,' +
+    headers.map(h => `"${String(h).replace(/"/g, '""')}"`).join(',') + '\n' +
+    rows.map(e => e.map(val => `"${String(val).replace(/"/g, '""')}"`).join(',')).join('\n');
+
   return encodeURI(csvContent);
 }
 

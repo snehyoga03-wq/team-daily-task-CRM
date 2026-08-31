@@ -78,19 +78,6 @@ function buildSections(
 
   // ── TODAY ──────────────────────────────────────────────────────
   if (isToday) {
-    // Section 1: Carry Forward — due before today, not done, skip Sunday-dated daily tasks
-    const carryForward = activeTasks.filter((t) => {
-      if (!t.due_date || t.due_date >= todayStr) return false;
-      if (t.status === 'done') return false;
-      // If it's a daily task from a Sunday, don't carry it forward
-      if (t.recurrence_pattern === 'daily' && isSunday(t.due_date)) return false;
-      return true;
-    }).sort((a, b) => {
-      const dateCmp = (a.due_date || '').localeCompare(b.due_date || '');
-      if (dateCmp !== 0) return dateCmp;
-      return new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime();
-    });
-
     // Tasks due today
     const todayTasks = activeTasks.filter((t) => t.due_date === todayStr);
 
@@ -115,21 +102,6 @@ function buildSections(
     }));
 
     const sections: TaskSection[] = [];
-    if (carryForward.length > 0) {
-      // If Sunday, filter out daily carry-forwards
-      const cfFiltered = isSundaySelected
-        ? carryForward.filter((t) => t.recurrence_pattern !== 'daily')
-        : carryForward;
-      if (cfFiltered.length > 0) {
-        sections.push({
-          key: 'carry_forward',
-          label: `Carry Forward (${cfFiltered.length})`,
-          icon: '⏪',
-          color: '#f43f5e',
-          tasks: cfFiltered,
-        });
-      }
-    }
     if (noDueDateTasks.length > 0) {
       sections.push({
         key: 'no_date',
@@ -269,9 +241,6 @@ function buildAllPendingSections(
     .sort((a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime());
 
   const sections: TaskSection[] = [];
-  if (carryForward.length > 0) {
-    sections.push({ key: 'carry_forward', label: `Carry Forward (${carryForward.length})`, icon: '⏪', color: '#f43f5e', tasks: carryForward });
-  }
   if (todayTasks.length > 0) {
     sections.push({ key: 'today', label: `Today`, icon: '📅', color: '#8b5cf6', tasks: todayTasks });
   }

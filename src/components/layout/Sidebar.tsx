@@ -11,7 +11,6 @@ const navItems: { id: View; label: string; icon: string }[] = [
   { id: 'team', label: 'Team', icon: '👥' },
   { id: 'attendance', label: 'Attendance', icon: '📋' },
   { id: 'focus', label: 'Focus Mode', icon: '🧘' },
-  { id: 'analytics', label: 'Analytics', icon: '📈' },
   { id: 'chat', label: 'Chat', icon: '💬' },
   { id: 'notifications', label: 'Notifications', icon: '🔔' },
   { id: 'settings', label: 'Settings', icon: '⚙️' },

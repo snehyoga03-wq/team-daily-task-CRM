@@ -16,11 +16,9 @@ import QuickAddModal from '@/components/modals/QuickAddModal';
 import AttendanceCheckInModal from '@/components/modals/AttendanceCheckInModal';
 import DashboardView from '@/components/views/DashboardView';
 import TasksView from '@/components/views/TasksView';
-import CRMView from '@/components/views/CRMView';
 import CalendarView from '@/components/views/CalendarView';
 import FocusView from '@/components/views/FocusView';
 import ChatView from '@/components/views/ChatView';
-import AnalyticsView from '@/components/views/AnalyticsView';
 import TeamView from '@/components/views/TeamView';
 import AttendanceView from '@/components/views/AttendanceView';
 import NotificationsView from '@/components/views/NotificationsView';
@@ -159,12 +157,10 @@ export default function Home() {
     switch (activeView) {
       case 'dashboard': return <DashboardView />;
       case 'tasks': return <TasksView />;
-      case 'crm': return <CRMView />;
       case 'leads': return <LeadsView />;
       case 'calendar': return <CalendarView />;
       case 'focus': return <FocusView />;
       case 'chat': return <ChatView />;
-      case 'analytics': return <AnalyticsView />;
       case 'team': return <TeamView />;
       case 'attendance': return <AttendanceView />;
       case 'notifications': return <NotificationsView />;
