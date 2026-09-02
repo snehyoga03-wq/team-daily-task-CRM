@@ -56,23 +56,6 @@ export default function Header() {
 
       {/* Actions */}
       <div className="flex items-center gap-1.5 md:gap-3">
-        {/* Attendance Check-In / Check-Out Popup Trigger */}
-        <motion.button
-          whileHover={{ scale: 1.05 }}
-          whileTap={{ scale: 0.95 }}
-          onClick={() => useAppStore.getState().setModalOpen('attendance')}
-          className="flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl text-xs font-bold border cursor-pointer"
-          style={{
-            background: isDark ? 'rgba(139,92,246,0.15)' : 'rgba(147,51,234,0.08)',
-            borderColor: isDark ? 'rgba(139,92,246,0.3)' : 'rgba(147,51,234,0.2)',
-            color: '#a855f7',
-          }}
-          title="Attendance Check-In / Check-Out"
-        >
-          <span>⏰</span>
-          <span className="inline text-[11px] sm:text-xs">Check-In / Out</span>
-        </motion.button>
-
         {/* Quick Add */}
         <motion.button
           whileHover={{ scale: 1.05 }}

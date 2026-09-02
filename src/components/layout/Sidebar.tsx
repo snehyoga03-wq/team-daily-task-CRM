@@ -9,7 +9,6 @@ const navItems: { id: View; label: string; icon: string }[] = [
   { id: 'tasks', label: 'Tasks', icon: '✅' },
   { id: 'calendar', label: 'Calendar', icon: '📅' },
   { id: 'team', label: 'Team', icon: '👥' },
-  { id: 'attendance', label: 'Attendance', icon: '📋' },
   { id: 'focus', label: 'Focus Mode', icon: '🧘' },
   { id: 'chat', label: 'Chat', icon: '💬' },
   { id: 'notifications', label: 'Notifications', icon: '🔔' },
@@ -26,7 +25,6 @@ export default function Sidebar() {
   const dynamicNavItems: { id: View; label: string; icon: string }[] = [
     ...navItems.filter(item => item.id !== 'settings'),
     ...(isAdmin ? [
-      { id: 'hrms' as View, label: 'HR Management', icon: '🏢' },
       { id: 'admin' as View, label: 'Admin Panel', icon: '🛡️' }
     ] : []),
     ...navItems.filter(item => item.id === 'settings'),

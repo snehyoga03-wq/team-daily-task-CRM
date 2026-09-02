@@ -10,15 +10,13 @@ export type View =
   | 'crm' 
   | 'leads' 
   | 'team' 
-  | 'attendance' 
   | 'focus' 
   | 'analytics' 
   | 'chat' 
   | 'notifications' 
   | 'settings'
   | 'ai'
-  | 'admin'
-  | 'hrms';
+  | 'admin';
 
 export type TaskView = 'list' | 'kanban' | 'calendar' | 'timeline' | 'gantt';
 export type Theme = 'dark' | 'light';

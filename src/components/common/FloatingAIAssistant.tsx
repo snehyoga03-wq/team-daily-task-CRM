@@ -110,7 +110,7 @@ export default function FloatingAIAssistant() {
       id: 'team_status',
       icon: '👥',
       title: `${onlineMembers.length || 1} Team Members Active`,
-      description: `Your team is synchronized! Check attendance or start a team discussion in Chat.`,
+      description: `Your team is synchronized! Start a team discussion in Chat or check member profiles.`,
       actionLabel: 'Team Chat →',
       view: 'chat' as View,
       badge: 'Team',
@@ -175,11 +175,11 @@ export default function FloatingAIAssistant() {
           id: 'welcome_1',
           role: 'ai',
           emotion: 'love',
-          content: `Namaste ${currentUser?.full_name?.split(' ')[0] || 'there'}! 🤖 ✨\n\nI am **Yogi AI**, your cute CRM companion & productivity guru!\n\nI track all your tasks, team attendance, lead pipelines, and answer any questions you have about using this workspace. How can I guide you today?`,
+          content: `Namaste ${currentUser?.full_name?.split(' ')[0] || 'there'}! 🤖 ✨\n\nI am **Yogi AI**, your cute CRM companion & productivity guru!\n\nI track all your tasks, lead pipelines, team members, and answer any questions you have about using this workspace. How can I guide you today?`,
           actions: [
             { label: '📋 What tasks are pending?', action: () => handleSend('What tasks are pending today?') },
             { label: '❓ How do I manage CRM Leads?', action: () => handleSend('How do I manage CRM Leads and stages?') },
-            { label: '👥 Check Team Attendance', action: () => handleSend('How do I check team attendance and online status?') },
+            { label: '👥 Team Status & Roster', action: () => handleSend('Who is in our team roster?') },
           ],
         },
       ]);
@@ -227,13 +227,12 @@ export default function FloatingAIAssistant() {
           { label: 'View Leads Table →', view: 'leads' },
         ];
       }
-      // 3. Team & Attendance queries
-      else if (lower.includes('team') || lower.includes('attend') || lower.includes('online') || lower.includes('member') || lower.includes('check')) {
+      // 3. Team queries
+      else if (lower.includes('team') || lower.includes('online') || lower.includes('member') || lower.includes('roster')) {
         emotion = 'happy';
-        aiResponse = `👥 **Team & Attendance Guide**\n\nYour workspace tracks real-time collaboration and attendance effortlessly!\n\n• **Active Team**: You have **${teamMembers.length} team members** (${onlineMembers.length} currently online 🟢).\n• **Attendance System**: Team members can Check-in and Check-out daily. Admins can view half-days, breaks, and leave history in the **Attendance** panel.\n• **Gamification**: Completing tasks awards **XP Points** and increases user levels! 🏆`;
+        aiResponse = `👥 **Team Guide**\n\nYour workspace tracks real-time collaboration effortlessly!\n\n• **Active Team**: You have **${teamMembers.length} team members** (${onlineMembers.length} currently online 🟢).\n• **Gamification**: Completing tasks awards **XP Points** and increases user levels! 🏆`;
         actions = [
           { label: 'View Team Roster →', view: 'team' },
-          { label: 'Check Attendance Logs →', view: 'attendance' },
           { label: 'Open Chat Channels →', view: 'chat' },
         ];
       }
@@ -293,7 +292,7 @@ export default function FloatingAIAssistant() {
   const quickPrompts = [
     '📋 What tasks are pending?',
     '❓ How do I manage CRM Leads?',
-    '👥 Check Team Attendance',
+    '👥 Show Team Roster',
     '🧘 How does Focus Mode work?',
     '⚡ Show keyboard shortcuts',
     '✨ Motivate me!',

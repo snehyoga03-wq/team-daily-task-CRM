@@ -13,20 +13,17 @@ import Header from '@/components/layout/Header';
 import RightPanel from '@/components/layout/RightPanel';
 import MobileDrawer from '@/components/layout/MobileDrawer';
 import QuickAddModal from '@/components/modals/QuickAddModal';
-import AttendanceCheckInModal from '@/components/modals/AttendanceCheckInModal';
 import DashboardView from '@/components/views/DashboardView';
 import TasksView from '@/components/views/TasksView';
 import CalendarView from '@/components/views/CalendarView';
 import FocusView from '@/components/views/FocusView';
 import ChatView from '@/components/views/ChatView';
 import TeamView from '@/components/views/TeamView';
-import AttendanceView from '@/components/views/AttendanceView';
 import NotificationsView from '@/components/views/NotificationsView';
 import SettingsView from '@/components/views/SettingsView';
 import AIView from '@/components/views/AIView';
 import LeadsView from '@/components/views/LeadsView';
 import AdminView from '@/components/views/AdminView';
-import HRManagementView from '@/components/views/HRManagementView';
 import FloatingAIAssistant from '@/components/common/FloatingAIAssistant';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -162,12 +159,10 @@ export default function Home() {
       case 'focus': return <FocusView />;
       case 'chat': return <ChatView />;
       case 'team': return <TeamView />;
-      case 'attendance': return <AttendanceView />;
       case 'notifications': return <NotificationsView />;
       case 'settings': return <SettingsView />;
       case 'ai': return <AIView />;
       case 'admin': return <AdminView />;
-      case 'hrms': return <HRManagementView />;
       default: return <DashboardView />;
     }
   };
@@ -257,7 +252,6 @@ export default function Home() {
       {/* Modals & Mobile Drawer */}
       <MobileDrawer />
       <QuickAddModal />
-      <AttendanceCheckInModal />
       <FloatingAIAssistant />
     </div>
   );
