@@ -6,7 +6,8 @@
     "dev": "next dev --turbo",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test:e2e": "node tests/e2e_suite.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.4.2",

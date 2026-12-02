@@ -1,6 +1,101 @@
 import { supabase, DbTask, DbSubtask, DbLead, DbCalendarEvent, DbChannel, DbMessage, DbNotification, DbUser, DbAttendance, DbTeam } from './supabase';
 import { fetchHrPolicySettings, calculateAttendanceStatus, calculateOvertimeHours, validateLunchBreakStart, logHrmsAudit, DEFAULT_HR_POLICY } from './hrmsService';
 
+// ─── TASK METADATA FALLBACK (for remark, reason, completed_at, start_date, depends_on) ───
+
+const TASK_META_START = '\n\n[[SY_META]]';
+const TASK_META_END = '[[/SY_META]]';
+let taskExtendedColsSupported: boolean | null = null;
+
+function stripMetaFromDescription(desc?: string | null): string | null {
+  if (!desc) return null;
+  const startIdx = desc.indexOf('[[SY_META]]');
+  if (startIdx === -1) return desc.trim() || null;
+  const endIdx = desc.indexOf(TASK_META_END, startIdx);
+  const before = desc.slice(0, startIdx);
+  const after = endIdx !== -1 ? desc.slice(endIdx + TASK_META_END.length) : '';
+  const cleaned = (before + after).trim();
+  return cleaned || null;
+}
+
+function parseMetaObject(desc?: string | null): Record<string, any> {
+  if (!desc) return {};
+  const startIdx = desc.indexOf('[[SY_META]]');
+  if (startIdx === -1) return {};
+  const endIdx = desc.indexOf(TASK_META_END, startIdx);
+  if (endIdx === -1) return {};
+  const jsonStr = desc.slice(startIdx + '[[SY_META]]'.length, endIdx);
+  try {
+    const parsed = JSON.parse(jsonStr);
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+export function normalizeTask(raw: any): DbTask {
+  if (!raw) return raw;
+  const meta = parseMetaObject(raw.description);
+  const cleanDescription = stripMetaFromDescription(raw.description);
+
+  return {
+    ...raw,
+    description: cleanDescription,
+    remark: raw.remark ?? meta.remark ?? null,
+    reason: raw.reason ?? meta.reason ?? null,
+    completed_at: raw.completed_at ?? meta.completed_at ?? null,
+    start_date: raw.start_date ?? meta.start_date ?? null,
+    depends_on: raw.depends_on ?? meta.depends_on ?? [],
+  } as DbTask;
+}
+
+function isMissingColumnError(error: any): boolean {
+  const msg = String(error?.message || '').toLowerCase();
+  return error?.code === 'PGRST204' || msg.includes('column') || msg.includes('schema cache');
+}
+
+function buildFallbackTaskPayload(updates: Partial<DbTask>, existingRawDescription?: string | null): Record<string, any> {
+  const existingMeta = parseMetaObject(existingRawDescription);
+  const nextMeta: Record<string, any> = { ...existingMeta };
+
+  const metaFields: (keyof DbTask)[] = ['remark', 'reason', 'completed_at', 'start_date', 'depends_on'];
+  for (const field of metaFields) {
+    if (field in updates) {
+      const val = updates[field];
+      if (val === null || val === undefined || val === '' || (Array.isArray(val) && val.length === 0)) {
+        delete nextMeta[field as string];
+      } else {
+        nextMeta[field as string] = val;
+      }
+    }
+  }
+
+  const baseDesc = 'description' in updates
+    ? stripMetaFromDescription(updates.description)
+    : stripMetaFromDescription(existingRawDescription);
+
+  const hasMeta = Object.keys(nextMeta).length > 0;
+  let packedDescription: string | null = baseDesc;
+  if (hasMeta) {
+    packedDescription = baseDesc
+      ? `${baseDesc}${TASK_META_START}${JSON.stringify(nextMeta)}${TASK_META_END}`
+      : `[[SY_META]]${JSON.stringify(nextMeta)}${TASK_META_END}`;
+  }
+
+  const fallbackPayload: Record<string, any> = { ...updates };
+  if (hasMeta || 'description' in updates || metaFields.some((f) => f in updates)) {
+    fallbackPayload.description = packedDescription;
+  }
+
+  delete fallbackPayload.start_date;
+  delete fallbackPayload.depends_on;
+  delete fallbackPayload.completed_at;
+  delete fallbackPayload.remark;
+  delete fallbackPayload.reason;
+
+  return fallbackPayload;
+}
+
 // ─── TASKS ─────────────────────────────────────────────────────────
 
 export async function fetchTasks() {
@@ -10,7 +105,7 @@ export async function fetchTasks() {
     .order('created_at', { ascending: false });
   if (error) throw error;
   
-  const tasks = (data || []) as DbTask[];
+  const tasks = (data || []).map(normalizeTask);
   const getRank = (t: DbTask) => {
     const pattern = (t.recurrence_pattern || '').toLowerCase();
     const tags = (t.tags || []).map(tag => tag.toLowerCase());
@@ -42,7 +137,7 @@ export async function fetchRecurringTemplates(userId?: string) {
   }
   const { data, error } = await query;
   if (error) throw error;
-  return data as DbTask[];
+  return (data || []).map(normalizeTask);
 }
 
 export async function checkInstanceExists(sourceTaskId: string, dueDate: string): Promise<boolean> {
@@ -62,7 +157,7 @@ export async function fetchTaskInstancesForDate(userId: string, dueDate: string)
     .eq('assignee_id', userId)
     .eq('due_date', dueDate);
   if (error) throw error;
-  return data as DbTask[];
+  return (data || []).map(normalizeTask);
 }
 
 export async function fetchLeaveStatus(userId: string, date: string): Promise<boolean> {
@@ -87,64 +182,83 @@ export async function fetchSubtasks(taskId: string) {
 }
 
 export async function createTask(task: Partial<DbTask>) {
-  let { data, error } = await supabase
-    .from('tasks')
-    .insert(task)
-    .select()
-    .single();
+  if (taskExtendedColsSupported !== false) {
+    const { data, error } = await supabase
+      .from('tasks')
+      .insert(task)
+      .select()
+      .single();
 
-  // Fallback if migration hasn't been run (missing columns)
-  if (error) {
-    console.warn('Database error on createTask:', error.message, 'Attempting fallback...');
-    const fallbackTask = { ...task };
-    delete fallbackTask.start_date;
-    delete fallbackTask.depends_on;
-    delete fallbackTask.completed_at;
-    delete fallbackTask.due_time;
-    delete fallbackTask.reminder;
-    delete fallbackTask.duration_minutes;
-    delete fallbackTask.recurrence_day;
-    delete fallbackTask.source_task_id;
-    
-    const res = await supabase.from('tasks').insert(fallbackTask).select().single();
-    data = res.data;
-    error = res.error;
-    if (!error) console.warn("Warning: Some features won't save correctly until you run the SQL migration in Supabase.");
+    if (!error && data) {
+      taskExtendedColsSupported = true;
+      return normalizeTask(data);
+    }
+    if (error && !isMissingColumnError(error)) {
+      throw error;
+    }
+    taskExtendedColsSupported = false;
   }
 
-  if (error) throw error;
-  return data as DbTask;
+  const fallbackTask = buildFallbackTaskPayload(task);
+  const res = await supabase.from('tasks').insert(fallbackTask).select().single();
+  if (res.error) throw res.error;
+  return normalizeTask(res.data);
+}
+
+export async function createTasksBatch(tasksList: Partial<DbTask>[]) {
+  if (tasksList.length === 0) return [];
+
+  if (taskExtendedColsSupported !== false) {
+    const { data, error } = await supabase
+      .from('tasks')
+      .insert(tasksList)
+      .select();
+
+    if (!error && data) {
+      taskExtendedColsSupported = true;
+      return data.map(normalizeTask);
+    }
+    if (error && !isMissingColumnError(error)) {
+      throw error;
+    }
+    taskExtendedColsSupported = false;
+  }
+
+  const fallbackPayloads = tasksList.map((t) => buildFallbackTaskPayload(t));
+  const res = await supabase.from('tasks').insert(fallbackPayloads).select();
+  if (res.error) throw res.error;
+  return (res.data || []).map(normalizeTask);
 }
 
 export async function updateTask(id: string, updates: Partial<DbTask>) {
-  let { data, error } = await supabase
-    .from('tasks')
-    .update(updates)
-    .eq('id', id)
-    .select()
-    .single();
+  if (taskExtendedColsSupported !== false) {
+    const { data, error } = await supabase
+      .from('tasks')
+      .update(updates)
+      .eq('id', id)
+      .select()
+      .single();
 
-  // Fallback if migration hasn't been run (missing columns)
-  if (error) {
-    console.warn('Database error on updateTask:', error.message, 'Attempting fallback...');
-    const fallbackUpdates = { ...updates };
-    delete fallbackUpdates.start_date;
-    delete fallbackUpdates.depends_on;
-    delete fallbackUpdates.completed_at;
-    delete fallbackUpdates.due_time;
-    delete fallbackUpdates.reminder;
-    delete fallbackUpdates.duration_minutes;
-    delete fallbackUpdates.recurrence_day;
-    delete fallbackUpdates.source_task_id;
-
-    const res = await supabase.from('tasks').update(fallbackUpdates).eq('id', id).select().single();
-    data = res.data;
-    error = res.error;
-    if (!error) console.warn("Warning: Some features won't save correctly until you run the SQL migration in Supabase.");
+    if (!error && data) {
+      taskExtendedColsSupported = true;
+      return normalizeTask(data);
+    }
+    if (error && !isMissingColumnError(error)) {
+      throw error;
+    }
+    taskExtendedColsSupported = false;
   }
 
-  if (error) throw error;
-  return data as DbTask;
+  const { data: existingRow } = await supabase
+    .from('tasks')
+    .select('description')
+    .eq('id', id)
+    .maybeSingle();
+
+  const fallbackUpdates = buildFallbackTaskPayload(updates, existingRow?.description);
+  const res = await supabase.from('tasks').update(fallbackUpdates).eq('id', id).select().single();
+  if (res.error) throw res.error;
+  return normalizeTask(res.data);
 }
 
 export async function deleteTask(id: string) {
@@ -396,34 +510,132 @@ export async function deleteTeam(id: string) {
 
 // ─── CHANNELS & MESSAGES ───────────────────────────────────────────
 
+function normalizeChannel(ch: any): DbChannel {
+  return {
+    ...ch,
+    is_group: ch.type !== 'direct',
+    avatar_url: ch.avatar_url || null,
+    admin_ids: ch.admin_ids || (ch.created_by ? [ch.created_by] : []),
+    members: ch.members || [],
+  } as DbChannel;
+}
+
+function normalizeMessage(msg: any): DbMessage & { userName?: string; userAvatar?: string } {
+  const sender = msg.user;
+  return {
+    ...msg,
+    attachments: Array.isArray(msg.attachments) ? msg.attachments : [],
+    reactions: msg.reactions && typeof msg.reactions === 'object' ? msg.reactions : {},
+    status: 'read',
+    read_by: msg.read_by || {},
+    userName: sender?.full_name || msg.userName,
+    userAvatar: sender?.full_name?.charAt(0)?.toUpperCase() || msg.userAvatar || '?',
+  };
+}
+
 export async function fetchChannels() {
   const { data, error } = await supabase
     .from('channels')
     .select('*')
     .order('name');
   if (error) throw error;
-  return data as DbChannel[];
+  return (data || []).map(normalizeChannel);
+}
+
+export async function createChannel(channel: {
+  name: string;
+  description?: string | null;
+  type: 'public' | 'private' | 'direct';
+  members: string[];
+  created_by: string;
+}) {
+  const { data, error } = await supabase
+    .from('channels')
+    .insert({
+      name: channel.name,
+      description: channel.description ?? null,
+      type: channel.type,
+      members: channel.members,
+      created_by: channel.created_by,
+    })
+    .select()
+    .single();
+  if (error) throw error;
+  return normalizeChannel(data);
+}
+
+export async function findOrCreateDirectChannel(otherUserId: string, currentUserId: string) {
+  const { data: existingList, error: fetchError } = await supabase
+    .from('channels')
+    .select('*')
+    .eq('type', 'direct');
+  if (fetchError) throw fetchError;
+
+  const existing = (existingList || []).find((ch: any) => {
+    const members: string[] = ch.members || [];
+    if (otherUserId === currentUserId) {
+      return members.length === 1 && members[0] === currentUserId;
+    }
+    return members.includes(otherUserId) && members.includes(currentUserId);
+  });
+
+  if (existing) {
+    return normalizeChannel(existing);
+  }
+
+  const members = Array.from(new Set([otherUserId, currentUserId]));
+  return createChannel({
+    name: 'Direct Message',
+    description: null,
+    type: 'direct',
+    members,
+    created_by: currentUserId,
+  });
 }
 
 export async function fetchMessages(channelId: string) {
   const { data, error } = await supabase
     .from('messages')
-    .select('*')
+    .select('*, user:users(id, full_name, avatar_url)')
     .eq('channel_id', channelId)
     .order('created_at', { ascending: true })
-    .limit(100);
+    .limit(200);
   if (error) throw error;
-  return data as DbMessage[];
+  return (data || []).map(normalizeMessage);
 }
 
-export async function sendMessage(message: Partial<DbMessage>) {
+export async function sendMessage(message: {
+  channel_id: string;
+  user_id: string;
+  content: string;
+  attachments?: string[];
+  reply_to?: string | null;
+}) {
   const { data, error } = await supabase
     .from('messages')
-    .insert(message)
-    .select()
+    .insert({
+      channel_id: message.channel_id,
+      user_id: message.user_id,
+      content: message.content,
+      attachments: message.attachments || [],
+      reactions: {},
+      reply_to: message.reply_to || null,
+    })
+    .select('*, user:users(id, full_name, avatar_url)')
     .single();
   if (error) throw error;
-  return data as DbMessage;
+  return normalizeMessage(data);
+}
+
+export async function updateMessageReactions(messageId: string, reactions: Record<string, string[]>) {
+  const { data, error } = await supabase
+    .from('messages')
+    .update({ reactions })
+    .eq('id', messageId)
+    .select('*, user:users(id, full_name, avatar_url)')
+    .single();
+  if (error) throw error;
+  return normalizeMessage(data);
 }
 
 // ─── NOTIFICATIONS ─────────────────────────────────────────────────
@@ -444,6 +656,15 @@ export async function markNotificationRead(id: string) {
     .from('notifications')
     .update({ is_read: true })
     .eq('id', id);
+  if (error) throw error;
+}
+
+export async function markAllNotificationsRead(userId: string) {
+  const { error } = await supabase
+    .from('notifications')
+    .update({ is_read: true })
+    .eq('user_id', userId)
+    .eq('is_read', false);
   if (error) throw error;
 }
 

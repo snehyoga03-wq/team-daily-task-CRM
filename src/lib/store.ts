@@ -10,7 +10,6 @@ export type View =
   | 'crm' 
   | 'leads' 
   | 'team' 
-  | 'focus' 
   | 'analytics' 
   | 'chat' 
   | 'notifications' 
@@ -18,7 +17,7 @@ export type View =
   | 'ai'
   | 'admin';
 
-export type TaskView = 'list' | 'kanban' | 'calendar' | 'timeline' | 'gantt';
+export type TaskView = 'list' | 'kanban' | 'gantt';
 export type Theme = 'dark' | 'light';
 export type CRMStage = 'new_lead' | 'interested' | 'follow_up' | 'joined_webinar' | 'converted' | 'not_interested';
 
@@ -81,6 +80,7 @@ interface AppState {
   tasks: Task[];
   setTasks: (tasks: Task[]) => void;
   addTask: (task: Task) => void;
+  addTasks: (tasks: Task[]) => void;
   updateTask: (id: string, updates: Partial<Task>) => void;
   deleteTask: (id: string) => void;
   
@@ -94,6 +94,8 @@ interface AppState {
   events: CalendarEvent[];
   setEvents: (events: CalendarEvent[]) => void;
   addEvent: (event: CalendarEvent) => void;
+  updateEvent: (id: string, updates: Partial<CalendarEvent>) => void;
+  deleteEvent: (id: string) => void;
   
   // Team (from Supabase)
   teamMembers: TeamMember[];
@@ -102,23 +104,26 @@ interface AppState {
   // Teams (from Supabase)
   teams: DbTeam[];
   setTeams: (teams: DbTeam[]) => void;
-  
-  // Focus
-  isFocusActive: boolean;
-  currentFocusSession: FocusSession | null;
-  startFocusSession: (session: FocusSession) => void;
-  endFocusSession: () => void;
+
+  // Bulk Add Modal & Task Filter overrides
+  bulkAddOpen: boolean;
+  setBulkAddOpen: (open: boolean) => void;
+  taskPrefillMemberId: string | null;
+  setTaskPrefillMemberId: (id: string | null) => void;
   
   // Chat (from Supabase)
   channels: Channel[];
   setChannels: (channels: Channel[]) => void;
+  addChannel: (channel: Channel) => void;
   activeChannel: string | null;
   setActiveChannel: (id: string | null) => void;
   createGroupChannel: (name: string, members: string[], createdBy: string) => void;
   createDirectChannel: (userId: string, currentUserId: string) => void;
   messages: Message[];
   setMessages: (messages: Message[]) => void;
+  setChannelMessages: (channelId: string, messages: Message[]) => void;
   addMessage: (message: Message) => void;
+  updateMessageReactions: (messageId: string, reactions: Record<string, string[]>) => void;
   updateMessageStatus: (messageId: string, status: 'sent' | 'delivered' | 'read') => void;
   markMessageAsReadBy: (messageId: string, userId: string) => void;
   updateUserOnlineStatus: (userId: string, isOnline: boolean) => void;
@@ -127,6 +132,13 @@ interface AppState {
   notifications: Notification[];
   setNotifications: (notifications: Notification[]) => void;
   markNotificationRead: (id: string) => void;
+  markAllNotificationsRead: () => void;
+
+  // Preferences
+  accentColor: string;
+  setAccentColor: (color: string) => void;
+  notificationPrefs: { push: boolean; digests: boolean; sound: boolean };
+  setNotificationPref: (key: 'push' | 'digests' | 'sound', value: boolean) => void;
   
   // Data Loading
   dataLoaded: boolean;
@@ -222,7 +234,13 @@ export const useAppStore = create<AppState>()(
       // Tasks
       tasks: [],
       setTasks: (tasks) => set({ tasks: sortTasksBySchedule(tasks) }),
-      addTask: (task) => set((s) => ({ tasks: sortTasksBySchedule([task, ...s.tasks]) })),
+      addTask: (task) => set((s) => ({
+        tasks: sortTasksBySchedule([task, ...s.tasks.filter((t) => t.id !== task.id)]),
+      })),
+      addTasks: (newTasks) => set((s) => {
+        const newIds = new Set(newTasks.map((t) => t.id));
+        return { tasks: sortTasksBySchedule([...newTasks, ...s.tasks.filter((t) => !newIds.has(t.id))]) };
+      }),
       updateTask: (id, updates) => set((s) => ({
         tasks: sortTasksBySchedule(s.tasks.map((t) => (t.id === id ? { ...t, ...updates } : t))),
       })),
@@ -239,7 +257,11 @@ export const useAppStore = create<AppState>()(
       // Calendar
       events: [],
       setEvents: (events) => set({ events }),
-      addEvent: (event) => set((s) => ({ events: [...s.events, event] })),
+      addEvent: (event) => set((s) => ({ events: [...s.events.filter((e) => e.id !== event.id), event] })),
+      updateEvent: (id, updates) => set((s) => ({
+        events: s.events.map((e) => (e.id === id ? { ...e, ...updates } : e)),
+      })),
+      deleteEvent: (id) => set((s) => ({ events: s.events.filter((e) => e.id !== id) })),
       
       // Team
       teamMembers: [],
@@ -248,16 +270,19 @@ export const useAppStore = create<AppState>()(
       // Teams
       teams: [],
       setTeams: (teams) => set({ teams }),
-      
-      // Focus
-      isFocusActive: false,
-      currentFocusSession: null,
-      startFocusSession: (session) => set({ isFocusActive: true, currentFocusSession: session }),
-      endFocusSession: () => set({ isFocusActive: false, currentFocusSession: null }),
+
+      // Bulk Add & Prefill
+      bulkAddOpen: false,
+      setBulkAddOpen: (open) => set({ bulkAddOpen: open }),
+      taskPrefillMemberId: null,
+      setTaskPrefillMemberId: (id) => set({ taskPrefillMemberId: id }),
       
       // Chat
       channels: [],
       setChannels: (channels) => set({ channels }),
+      addChannel: (channel) => set((s) => ({
+        channels: [...s.channels.filter((c) => c.id !== channel.id), channel],
+      })),
       activeChannel: null,
       setActiveChannel: (id) => set({ activeChannel: id }),
       createGroupChannel: (name, members, createdBy) => set((s) => ({
@@ -279,7 +304,7 @@ export const useAppStore = create<AppState>()(
         if (existing) return { activeChannel: existing.id };
         const newChannel: Channel = {
           id: `ch_${Date.now()}`,
-          name: 'Direct Message', // In UI we will map this to the other user's name
+          name: 'Direct Message',
           description: null,
           type: 'direct',
           is_group: false,
@@ -293,7 +318,20 @@ export const useAppStore = create<AppState>()(
       }),
       messages: [],
       setMessages: (messages) => set({ messages }),
-      addMessage: (message) => set((s) => ({ messages: [...s.messages, message] })),
+      setChannelMessages: (channelId, channelMsgs) => set((s) => {
+        const otherMsgs = s.messages.filter((m) => m.channel_id !== channelId);
+        const merged = [...otherMsgs, ...channelMsgs].sort(
+          (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
+        );
+        return { messages: merged };
+      }),
+      addMessage: (message) => set((s) => {
+        if (s.messages.some((m) => m.id === message.id)) return s;
+        return { messages: [...s.messages, message] };
+      }),
+      updateMessageReactions: (messageId, reactions) => set((s) => ({
+        messages: s.messages.map((m) => (m.id === messageId ? { ...m, reactions } : m)),
+      })),
       updateMessageStatus: (messageId, status) => set((s) => ({
         messages: s.messages.map(m => m.id === messageId ? { ...m, status } : m)
       })),
@@ -320,6 +358,17 @@ export const useAppStore = create<AppState>()(
         notifications: s.notifications.map((n) =>
           n.id === id ? { ...n, is_read: true } : n
         ),
+      })),
+      markAllNotificationsRead: () => set((s) => ({
+        notifications: s.notifications.map((n) => ({ ...n, is_read: true })),
+      })),
+
+      // Preferences
+      accentColor: '#8b5cf6',
+      setAccentColor: (color) => set({ accentColor: color }),
+      notificationPrefs: { push: false, digests: false, sound: true },
+      setNotificationPref: (key, value) => set((s) => ({
+        notificationPrefs: { ...s.notificationPrefs, [key]: value },
       })),
       
       // Data Loading
@@ -355,6 +404,9 @@ export const useAppStore = create<AppState>()(
         sidebarCollapsed: state.sidebarCollapsed,
         taskView: state.taskView,
         activeView: state.activeView,
+        activeChannel: state.activeChannel,
+        accentColor: state.accentColor,
+        notificationPrefs: state.notificationPrefs,
       }),
     }
   )

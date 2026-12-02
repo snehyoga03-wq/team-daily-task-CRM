@@ -9,9 +9,8 @@ const navItems: { id: View; label: string; icon: string; category?: string }[] =
   { id: 'tasks', label: 'Tasks', icon: '✅' },
   { id: 'calendar', label: 'Calendar', icon: '📅' },
   { id: 'team', label: 'Team Members', icon: '👥' },
-  { id: 'focus', label: 'Focus Mode', icon: '🧘' },
   { id: 'chat', label: 'Team Chat', icon: '💬' },
-  { id: 'ai', label: 'AI Assistant', icon: '🤖' },
+  { id: 'ai', label: 'Workspace Assistant', icon: '🤖' },
   { id: 'notifications', label: 'Notifications', icon: '🔔' },
   { id: 'settings', label: 'Settings', icon: '⚙️' },
 ];
@@ -82,9 +81,9 @@ export default function MobileDrawer() {
                   🧘
                 </div>
                 <div>
-                  <h2 className="font-bold text-sm gradient-text">SnehYoga CRM</h2>
+                  <h2 className="font-bold text-sm gradient-text">SnehYoga Hub</h2>
                   <p className="text-[10px]" style={{ color: isDark ? '#71717a' : '#6b6880' }}>
-                    Internal Team Hub
+                    Tasks &amp; Operations
                   </p>
                 </div>
               </div>

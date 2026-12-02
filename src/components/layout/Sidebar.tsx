@@ -9,7 +9,6 @@ const navItems: { id: View; label: string; icon: string }[] = [
   { id: 'tasks', label: 'Tasks', icon: '✅' },
   { id: 'calendar', label: 'Calendar', icon: '📅' },
   { id: 'team', label: 'Team', icon: '👥' },
-  { id: 'focus', label: 'Focus Mode', icon: '🧘' },
   { id: 'chat', label: 'Chat', icon: '💬' },
   { id: 'notifications', label: 'Notifications', icon: '🔔' },
   { id: 'settings', label: 'Settings', icon: '⚙️' },
@@ -21,13 +20,10 @@ export default function Sidebar() {
   const isAdmin = currentUser?.role === 'admin';
   const unreadCount = notifications.filter((n) => !n.is_read).length;
 
-  // Build nav items dynamically — insert Admin before Settings if user is admin
   const dynamicNavItems: { id: View; label: string; icon: string }[] = [
-    ...navItems.filter(item => item.id !== 'settings'),
-    ...(isAdmin ? [
-      { id: 'admin' as View, label: 'Admin Panel', icon: '🛡️' }
-    ] : []),
-    ...navItems.filter(item => item.id === 'settings'),
+    ...navItems.filter((item) => item.id !== 'settings'),
+    ...(isAdmin ? [{ id: 'admin' as View, label: 'Admin Panel', icon: '🛡️' }] : []),
+    ...navItems.filter((item) => item.id === 'settings'),
   ];
 
   return (
@@ -46,7 +42,7 @@ export default function Sidebar() {
       <div className="flex items-center gap-3 px-5 py-5 border-b" style={{ borderColor: theme === 'dark' ? '#2a2a3a' : '#e5e2f0' }}>
         <motion.div
           whileHover={{ scale: 1.05, rotate: 5 }}
-          className="w-9 h-9 rounded-xl flex items-center justify-center text-lg"
+          className="w-9 h-9 rounded-xl flex items-center justify-center text-lg flex-shrink-0"
           style={{ background: 'linear-gradient(135deg, #9333ea, #06b6d4)' }}
         >
           🧘
@@ -54,8 +50,8 @@ export default function Sidebar() {
         <AnimatePresence>
           {!sidebarCollapsed && (
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="overflow-hidden">
-              <h1 className="font-bold text-sm gradient-text whitespace-nowrap">SnehYoga CRM</h1>
-              <p className="text-[10px] whitespace-nowrap" style={{ color: theme === 'dark' ? '#71717a' : '#6b6880' }}>Team Workspace</p>
+              <h1 className="font-bold text-sm gradient-text whitespace-nowrap">SnehYoga Hub</h1>
+              <p className="text-[10px] whitespace-nowrap" style={{ color: theme === 'dark' ? '#71717a' : '#6b6880' }}>Tasks &amp; Operations</p>
             </motion.div>
           )}
         </AnimatePresence>
@@ -65,10 +61,12 @@ export default function Sidebar() {
       <nav className="flex-1 overflow-y-auto py-3 px-3 space-y-1">
         {dynamicNavItems.map((item) => (
           <motion.button
+            type="button"
             key={item.id}
             whileHover={{ x: 2 }}
             whileTap={{ scale: 0.98 }}
             onClick={() => setActiveView(item.id)}
+            data-testid={`nav-${item.id}`}
             className={`sidebar-item w-full relative ${activeView === item.id ? 'active' : ''}`}
             title={sidebarCollapsed ? item.label : undefined}
           >
@@ -96,27 +94,32 @@ export default function Sidebar() {
         ))}
       </nav>
 
-      {/* AI Button */}
+      {/* AI Assistant Button */}
       <div className="px-3 pb-2">
         <motion.button
+          type="button"
           whileHover={{ scale: 1.02 }}
           whileTap={{ scale: 0.98 }}
           onClick={() => setActiveView('ai')}
+          data-testid="nav-ai"
           className="w-full flex items-center gap-3 px-3 py-3 rounded-xl text-sm font-medium"
           style={{
-            background: 'linear-gradient(135deg, rgba(139,92,246,0.15), rgba(6,182,212,0.15))',
+            background: activeView === 'ai'
+              ? 'linear-gradient(135deg, rgba(139,92,246,0.28), rgba(6,182,212,0.28))'
+              : 'linear-gradient(135deg, rgba(139,92,246,0.15), rgba(6,182,212,0.15))',
             color: '#a855f7',
-            border: '1px solid rgba(139,92,246,0.15)',
+            border: '1px solid rgba(139,92,246,0.2)',
           }}
         >
           <span className="text-lg">🤖</span>
-          {!sidebarCollapsed && <span>AI Assistant</span>}
+          {!sidebarCollapsed && <span>Workspace Assistant</span>}
         </motion.button>
       </div>
 
       {/* Collapse Button */}
       <div className="px-3 pb-4">
         <button
+          type="button"
           onClick={toggleSidebar}
           className="w-full flex items-center justify-center py-2 rounded-lg text-xs"
           style={{ color: theme === 'dark' ? '#71717a' : '#6b6880' }}

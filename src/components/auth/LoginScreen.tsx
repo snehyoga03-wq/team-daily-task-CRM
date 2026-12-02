@@ -50,10 +50,10 @@ export default function LoginScreen() {
               WebkitTextFillColor: 'transparent',
             }}
           >
-            SnehYoga CRM
+            SnehYoga Hub
           </h1>
           <p className="text-sm mt-1" style={{ color: '#6b6880' }}>
-            Team Workspace Login
+            Team Task &amp; Operations Login
           </p>
         </div>
 
@@ -157,14 +157,14 @@ export default function LoginScreen() {
             )}
           </motion.button>
 
-          <p className="text-center text-xs text-white/50 mt-8">
-            Contact your admin if you don't know your user ID.
+          <p className="text-center text-xs mt-4" style={{ color: '#6b6880' }}>
+            Contact your admin if you don&apos;t know your registered mobile number.
           </p>
         </motion.form>
 
         {/* Footer */}
         <p className="text-[10px] text-center mt-6" style={{ color: '#9ca3af' }}>
-          SnehYoga Internal CRM • Powered by 🧘
+          SnehYoga Team Workspace • Powered by 🧘
         </p>
       </motion.div>
     </div>

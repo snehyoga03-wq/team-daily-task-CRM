@@ -2,13 +2,13 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "SnehYoga Team CRM — Internal Productivity Platform",
-  description: "Premium internal team productivity and CRM system for SnehYoga organization. Manage tasks, leads, team performance, and more.",
+  title: "SnehYoga Hub — Team Tasks & Operations",
+  description: "Internal team tasks, schedules, and collaboration hub for SnehYoga.",
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "SnehYoga CRM",
+    title: "SnehYoga Hub",
   },
   formatDetection: {
     telephone: false,

@@ -73,6 +73,8 @@ export interface DbTask {
   tags: string[];
   estimated_hours: number | null;
   actual_hours: number | null;
+  remark?: string | null;
+  reason?: string | null;
   order_index: number;
   completed_at?: string | null;
   created_at: string;

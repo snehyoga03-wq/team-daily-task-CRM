@@ -63,7 +63,7 @@ export default function CRMView() {
           return (
             <div
               key={stage}
-              className="kanban-column flex-shrink-0"
+              className="kanban-column flex-shrink-0 !min-w-[290px] !max-w-[330px]"
               onDragOver={e => e.preventDefault()}
               onDrop={() => { if (draggedLead) { updateLead(draggedLead, { status: stage }); setDraggedLead(null); } }}
             >
