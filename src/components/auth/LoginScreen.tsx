@@ -50,7 +50,7 @@ export default function LoginScreen() {
               WebkitTextFillColor: 'transparent',
             }}
           >
-            SnehYoga Hub
+            LeadsToSell CRM
           </h1>
           <p className="text-sm mt-1" style={{ color: '#6b6880' }}>
             Team Task &amp; Operations Login
@@ -164,7 +164,7 @@ export default function LoginScreen() {
 
         {/* Footer */}
         <p className="text-[10px] text-center mt-6" style={{ color: '#9ca3af' }}>
-          SnehYoga Team Workspace • Powered by 🧘
+          LeadsToSell Workspace • Powered by 🚀
         </p>
       </motion.div>
     </div>

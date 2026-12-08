@@ -49,7 +49,9 @@ export default function TaskDetailModal() {
   const { currentUser } = useAuthStore();
   const isDark = theme === 'dark';
 
+  const isAdmin = currentUser?.role === 'admin';
   const isNew = selectedTaskId === 'new' || Boolean(selectedTaskId?.startsWith('new:'));
+  const canEditTaskDetails = isAdmin || isNew;
   const prefillDateStr = selectedTaskId?.startsWith('new:') ? selectedTaskId.slice(4) : null;
   const task = isNew ? null : tasks.find((t) => t.id === selectedTaskId);
 
@@ -202,28 +204,36 @@ export default function TaskDetailModal() {
     setIsSaving(true);
     setSaveError(null);
     try {
-      const updates: any = {
-        title: title.trim(),
-        description: description.trim() || null,
-        remark: remark.trim() || null,
-        reason: reason.trim() || null,
-        status,
-        priority,
-        assignee_id: assigneeId,
-        tags,
-        due_date: selectedDate ? format(selectedDate, 'yyyy-MM-dd') : null,
-        start_date: startDate ? format(startDate, 'yyyy-MM-dd') : null,
-        depends_on: dependsOn,
-        due_time: selectedTime !== 'none' ? selectedTime : null,
-        reminder: selectedReminder !== 'none' ? selectedReminder : null,
-        duration_minutes: durationMinutes > 0 ? durationMinutes : null,
-        is_recurring: selectedRepeat !== 'none',
-        recurrence_pattern: selectedRepeat !== 'none' ? selectedRepeat : null,
-        recurrence_day: recurrenceDay,
-        estimated_hours: durationMinutes > 0 ? durationMinutes / 60 : null,
-        completed_at: status === 'done' ? (task?.completed_at || new Date().toISOString()) : null,
-        updated_at: new Date().toISOString(),
-      };
+      const updates: any = canEditTaskDetails
+        ? {
+            title: title.trim(),
+            description: description.trim() || null,
+            remark: remark.trim() || null,
+            reason: reason.trim() || null,
+            status,
+            priority,
+            assignee_id: assigneeId,
+            tags,
+            due_date: selectedDate ? format(selectedDate, 'yyyy-MM-dd') : null,
+            start_date: startDate ? format(startDate, 'yyyy-MM-dd') : null,
+            depends_on: dependsOn,
+            due_time: selectedTime !== 'none' ? selectedTime : null,
+            reminder: selectedReminder !== 'none' ? selectedReminder : null,
+            duration_minutes: durationMinutes > 0 ? durationMinutes : null,
+            is_recurring: selectedRepeat !== 'none',
+            recurrence_pattern: selectedRepeat !== 'none' ? selectedRepeat : null,
+            recurrence_day: recurrenceDay,
+            estimated_hours: durationMinutes > 0 ? durationMinutes / 60 : null,
+            completed_at: status === 'done' ? (task?.completed_at || new Date().toISOString()) : null,
+            updated_at: new Date().toISOString(),
+          }
+        : {
+            remark: remark.trim() || null,
+            reason: reason.trim() || null,
+            status,
+            completed_at: status === 'done' ? (task?.completed_at || new Date().toISOString()) : null,
+            updated_at: new Date().toISOString(),
+          };
 
       if (isNew) {
         if (!updates.creator_id && currentUser?.id) updates.creator_id = currentUser.id;
@@ -262,7 +272,7 @@ export default function TaskDetailModal() {
   };
 
   const handleDelete = async () => {
-    if (!task) return;
+    if (!task || !isAdmin) return;
     if (!confirmDelete) {
       setConfirmDelete(true);
       return;
@@ -278,7 +288,7 @@ export default function TaskDetailModal() {
   };
 
   const handleAddSubtask = async () => {
-    if (!newSubtaskTitle.trim() || (!task && !isNew)) return;
+    if (!canEditTaskDetails || !newSubtaskTitle.trim() || (!task && !isNew)) return;
     if (isNew) {
       setSubtasks([...subtasks, { id: Date.now().toString(), title: newSubtaskTitle.trim(), is_completed: false }]);
       setNewSubtaskTitle('');
@@ -317,7 +327,7 @@ export default function TaskDetailModal() {
   };
 
   const handleDeleteSubtask = async (subId: string) => {
-    if (!task && !isNew) return;
+    if (!canEditTaskDetails || (!task && !isNew)) return;
     if (isNew) {
       setSubtasks(subtasks.filter((s) => s.id !== subId));
       return;
@@ -414,13 +424,17 @@ export default function TaskDetailModal() {
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <span id="task-modal-heading" className="text-xs font-bold uppercase tracking-wider px-2.5 py-1 rounded-full" style={{ background: 'rgba(139,92,246,0.12)', color: '#a855f7' }}>
-                      {isNew ? '✨ New Task' : isPastTask ? `📜 Previous Task (${task?.due_date})` : '✏️ Edit Task'}
+                      {isNew ? '✨ New Task' : !canEditTaskDetails ? (isPastTask ? `📜 Previous Task (${task?.due_date})` : '📋 Task Details') : isPastTask ? `📜 Previous Task (${task?.due_date})` : '✏️ Edit Task'}
                     </span>
-                    {isPastTask && (
+                    {!canEditTaskDetails ? (
+                      <span className="text-[11px] font-medium" style={{ color: mutedColor }}>
+                        View only • Status &amp; remarks editable
+                      </span>
+                    ) : isPastTask ? (
                       <span className="text-[11px] font-medium" style={{ color: mutedColor }}>
                         All fields editable
                       </span>
-                    )}
+                    ) : null}
                   </div>
                   <button
                     type="button"
@@ -444,18 +458,22 @@ export default function TaskDetailModal() {
                   <input
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
+                    readOnly={!canEditTaskDetails}
+                    disabled={!canEditTaskDetails}
                     data-testid="task-title-input"
-                    className="w-full bg-transparent text-lg font-bold outline-none border-b pb-1.5 focus:border-purple-500"
+                    className={`w-full bg-transparent text-lg font-bold outline-none border-b pb-1.5 focus:border-purple-500 ${!canEditTaskDetails ? 'opacity-80 cursor-default' : ''}`}
                     placeholder="Task title..."
                     style={{ color: textColor, borderColor }}
-                    autoFocus
+                    autoFocus={canEditTaskDetails}
                   />
                   <textarea
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}
+                    readOnly={!canEditTaskDetails}
+                    disabled={!canEditTaskDetails}
                     data-testid="task-description-input"
-                    className="w-full bg-transparent text-sm outline-none resize-y min-h-[64px] rounded-xl p-2.5 border"
-                    placeholder="Add task details, links, or instructions..."
+                    className={`w-full bg-transparent text-sm outline-none resize-y min-h-[64px] rounded-xl p-2.5 border ${!canEditTaskDetails ? 'opacity-80 cursor-default' : ''}`}
+                    placeholder={canEditTaskDetails ? 'Add task details, links, or instructions...' : 'No description provided'}
                     style={{ color: textColor, background: inputBg, borderColor }}
                   />
                 </div>
@@ -464,8 +482,9 @@ export default function TaskDetailModal() {
                 <div className="flex flex-wrap items-center gap-2.5">
                   <button
                     type="button"
-                    onClick={() => setIsDatePickerOpen(true)}
-                    className="flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold shadow-sm transition-all"
+                    disabled={!canEditTaskDetails}
+                    onClick={() => canEditTaskDetails && setIsDatePickerOpen(true)}
+                    className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold shadow-sm transition-all ${!canEditTaskDetails ? 'opacity-70 cursor-not-allowed' : ''}`}
                     style={{
                       background: selectedDate ? 'rgba(139,92,246,0.15)' : inputBg,
                       color: selectedDate ? '#a855f7' : mutedColor,
@@ -481,9 +500,10 @@ export default function TaskDetailModal() {
                     type="date"
                     aria-label="Quick due date"
                     data-testid="task-due-date-input"
+                    disabled={!canEditTaskDetails}
                     value={selectedDate ? format(selectedDate, 'yyyy-MM-dd') : ''}
                     onChange={(e) => setSelectedDate(parseDateSafe(e.target.value))}
-                    className="px-3 py-1.5 rounded-xl text-xs outline-none border"
+                    className={`px-3 py-1.5 rounded-xl text-xs outline-none border ${!canEditTaskDetails ? 'opacity-70 cursor-not-allowed' : ''}`}
                     style={{ background: inputBg, color: textColor, borderColor }}
                   />
 
@@ -606,41 +626,45 @@ export default function TaskDetailModal() {
                         >
                           {sub.title}
                         </span>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteSubtask(sub.id)}
-                          className="text-xs hover:text-red-500 transition-colors"
-                          style={{ color: mutedColor }}
-                        >
-                          ❌
-                        </button>
+                        {canEditTaskDetails && (
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteSubtask(sub.id)}
+                            className="text-xs hover:text-red-500 transition-colors"
+                            style={{ color: mutedColor }}
+                          >
+                            ❌
+                          </button>
+                        )}
                       </div>
                     ))}
                   </div>
 
-                  <div className="flex gap-2">
-                    <input
-                      value={newSubtaskTitle}
-                      onChange={(e) => setNewSubtaskTitle(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                          e.preventDefault();
-                          handleAddSubtask();
-                        }
-                      }}
-                      placeholder="Add subtask..."
-                      className="flex-1 px-3 py-2 rounded-xl text-xs outline-none"
-                      style={{ background: inputBg, color: textColor, border: `1px solid ${borderColor}` }}
-                    />
-                    <button
-                      type="button"
-                      onClick={handleAddSubtask}
-                      className="px-3 py-2 rounded-xl text-xs font-bold text-white"
-                      style={{ background: 'linear-gradient(135deg, #8b5cf6, #06b6d4)' }}
-                    >
-                      ＋
-                    </button>
-                  </div>
+                  {canEditTaskDetails && (
+                    <div className="flex gap-2">
+                      <input
+                        value={newSubtaskTitle}
+                        onChange={(e) => setNewSubtaskTitle(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            handleAddSubtask();
+                          }
+                        }}
+                        placeholder="Add subtask..."
+                        className="flex-1 px-3 py-2 rounded-xl text-xs outline-none"
+                        style={{ background: inputBg, color: textColor, border: `1px solid ${borderColor}` }}
+                      />
+                      <button
+                        type="button"
+                        onClick={handleAddSubtask}
+                        className="px-3 py-2 rounded-xl text-xs font-bold text-white"
+                        style={{ background: 'linear-gradient(135deg, #8b5cf6, #06b6d4)' }}
+                      >
+                        ＋
+                      </button>
+                    </div>
+                  )}
                 </div>
 
                 {/* Comments Section */}
@@ -698,7 +722,7 @@ export default function TaskDetailModal() {
 
               {/* Action Buttons */}
               <div className="flex flex-wrap items-center gap-2.5 pt-4 border-t" style={{ borderColor }}>
-                {!isNew && (
+                {!isNew && isAdmin && (
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
@@ -757,12 +781,12 @@ export default function TaskDetailModal() {
                 <button
                   type="button"
                   onClick={handleSave}
-                  disabled={isSaving || !title.trim()}
+                  disabled={isSaving || (canEditTaskDetails && !title.trim())}
                   data-testid="task-save-btn"
                   className="px-6 py-2 rounded-xl text-xs font-bold text-white disabled:opacity-50"
                   style={{ background: 'linear-gradient(135deg, #8b5cf6, #06b6d4)' }}
                 >
-                  {isSaving ? 'Saving...' : 'Save Task'}
+                  {isSaving ? 'Saving...' : canEditTaskDetails ? 'Save Task' : 'Save Update'}
                 </button>
               </div>
             </div>
@@ -799,9 +823,10 @@ export default function TaskDetailModal() {
                 </label>
                 <select
                   value={priority}
+                  disabled={!canEditTaskDetails}
                   onChange={(e) => setPriority(e.target.value as any)}
                   data-testid="task-priority-select"
-                  className="w-full px-3 py-2 rounded-xl text-xs outline-none cursor-pointer"
+                  className={`w-full px-3 py-2 rounded-xl text-xs outline-none ${!canEditTaskDetails ? 'opacity-70 cursor-not-allowed' : 'cursor-pointer'}`}
                   style={{ background: inputBg, color: textColor, border: `1px solid ${borderColor}` }}
                 >
                   <option value="low">🟢 Low</option>
@@ -816,13 +841,14 @@ export default function TaskDetailModal() {
                   Plan Type
                 </label>
                 <select
+                  disabled={!canEditTaskDetails}
                   value={tags.some((t) => t.toLowerCase() === 'unplanned') ? 'Unplanned' : 'Planned'}
                   onChange={(e) => {
                     const val = e.target.value;
                     const cleanTags = tags.filter((t) => t.toLowerCase() !== 'planned' && t.toLowerCase() !== 'unplanned');
                     setTags([...cleanTags, val]);
                   }}
-                  className="w-full px-3 py-2 rounded-xl text-xs outline-none cursor-pointer font-semibold"
+                  className={`w-full px-3 py-2 rounded-xl text-xs outline-none font-semibold ${!canEditTaskDetails ? 'opacity-70 cursor-not-allowed' : 'cursor-pointer'}`}
                   style={{ background: inputBg, color: textColor, border: `1px solid ${borderColor}` }}
                 >
                   <option value="Planned">📅 Planned</option>
@@ -835,9 +861,10 @@ export default function TaskDetailModal() {
                   Assignee
                 </label>
                 <select
+                  disabled={!canEditTaskDetails}
                   value={assigneeId || ''}
                   onChange={(e) => setAssigneeId(e.target.value || null)}
-                  className="w-full px-3 py-2 rounded-xl text-xs outline-none cursor-pointer"
+                  className={`w-full px-3 py-2 rounded-xl text-xs outline-none ${!canEditTaskDetails ? 'opacity-70 cursor-not-allowed' : 'cursor-pointer'}`}
                   style={{ background: inputBg, color: textColor, border: `1px solid ${borderColor}` }}
                 >
                   <option value="">Unassigned</option>
@@ -861,20 +888,24 @@ export default function TaskDetailModal() {
                       style={{ background: isDark ? '#2a2a3a' : '#e5e2f0', color: textColor }}
                     >
                       {tag}
-                      <button type="button" onClick={() => handleRemoveTag(tag)} className="text-[8px] hover:text-red-500">
-                        ✕
-                      </button>
+                      {canEditTaskDetails && (
+                        <button type="button" onClick={() => handleRemoveTag(tag)} className="text-[8px] hover:text-red-500">
+                          ✕
+                        </button>
+                      )}
                     </span>
                   ))}
                 </div>
-                <input
-                  value={newTag}
-                  onChange={(e) => setNewTag(e.target.value)}
-                  onKeyDown={handleAddTag}
-                  placeholder="Press Enter to add tag"
-                  className="w-full px-3 py-2 rounded-xl text-xs outline-none"
-                  style={{ background: inputBg, color: textColor, border: `1px solid ${borderColor}` }}
-                />
+                {canEditTaskDetails && (
+                  <input
+                    value={newTag}
+                    onChange={(e) => setNewTag(e.target.value)}
+                    onKeyDown={handleAddTag}
+                    placeholder="Press Enter to add tag"
+                    className="w-full px-3 py-2 rounded-xl text-xs outline-none"
+                    style={{ background: inputBg, color: textColor, border: `1px solid ${borderColor}` }}
+                  />
+                )}
               </div>
 
               <div>
@@ -891,30 +922,34 @@ export default function TaskDetailModal() {
                         style={{ background: 'rgba(244,63,94,0.1)', color: '#f43f5e' }}
                       >
                         {depTask ? depTask.title.substring(0, 15) + '...' : 'Unknown'}
-                        <button type="button" onClick={() => setDependsOn(dependsOn.filter((d) => d !== depId))} className="text-[8px] hover:text-red-500">
-                          ✕
-                        </button>
+                        {canEditTaskDetails && (
+                          <button type="button" onClick={() => setDependsOn(dependsOn.filter((d) => d !== depId))} className="text-[8px] hover:text-red-500">
+                            ✕
+                          </button>
+                        )}
                       </span>
                     );
                   })}
                 </div>
-                <select
-                  value=""
-                  onChange={(e) => {
-                    if (e.target.value && !dependsOn.includes(e.target.value)) {
-                      setDependsOn([...dependsOn, e.target.value]);
-                    }
-                  }}
-                  className="w-full px-3 py-2 rounded-xl text-xs outline-none cursor-pointer"
-                  style={{ background: inputBg, color: textColor, border: `1px solid ${borderColor}` }}
-                >
-                  <option value="">+ Add Dependency...</option>
-                  {tasks
-                    .filter((t) => t.id !== task?.id && !dependsOn.includes(t.id))
-                    .map((t) => (
-                      <option key={t.id} value={t.id}>{t.title}</option>
-                    ))}
-                </select>
+                {canEditTaskDetails && (
+                  <select
+                    value=""
+                    onChange={(e) => {
+                      if (e.target.value && !dependsOn.includes(e.target.value)) {
+                        setDependsOn([...dependsOn, e.target.value]);
+                      }
+                    }}
+                    className="w-full px-3 py-2 rounded-xl text-xs outline-none cursor-pointer"
+                    style={{ background: inputBg, color: textColor, border: `1px solid ${borderColor}` }}
+                  >
+                    <option value="">+ Add Dependency...</option>
+                    {tasks
+                      .filter((t) => t.id !== task?.id && !dependsOn.includes(t.id))
+                      .map((t) => (
+                        <option key={t.id} value={t.id}>{t.title}</option>
+                      ))}
+                  </select>
+                )}
               </div>
             </div>
 

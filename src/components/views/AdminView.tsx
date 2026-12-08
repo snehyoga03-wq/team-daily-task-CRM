@@ -2447,7 +2447,7 @@ export default function AdminView() {
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm font-medium" style={{ color: textColor }}>Workspace Name</p>
-                <p className="text-[11px]" style={{ color: mutedColor }}>SnehYoga Team CRM</p>
+                <p className="text-[11px]" style={{ color: mutedColor }}>LeadsToSell Team CRM</p>
               </div>
               <span className="text-[10px] px-2.5 py-1 rounded-full" style={{ background: 'rgba(16,185,129,0.1)', color: '#10b981' }}>Active</span>
             </div>

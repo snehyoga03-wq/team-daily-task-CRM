@@ -2,13 +2,13 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "SnehYoga Hub — Team Tasks & Operations",
-  description: "Internal team tasks, schedules, and collaboration hub for SnehYoga.",
+  title: "LeadsToSell CRM — Team Tasks & Operations",
+  description: "Internal team tasks, schedules, and collaboration hub for LeadsToSell.",
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "SnehYoga Hub",
+    title: "LeadsToSell CRM",
   },
   formatDetection: {
     telephone: false,

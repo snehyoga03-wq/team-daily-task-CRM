@@ -38,7 +38,7 @@ export default function AIView() {
   const [messages, setMessages] = useState<ChatMsg[]>([
     {
       role: 'ai',
-      content: `Hi ${firstName}! 👋 I'm your **SnehYoga Workspace Assistant**, connected directly to your live tasks, calendar, and team data.\n\nYou can ask me about today's tasks, overdue work, team workload, upcoming events — or type **"add task: <title>"** to create a task right here!`,
+      content: `Hi ${firstName}! 👋 I'm your **LeadsToSell Workspace Assistant**, connected directly to your live tasks, calendar, and team data.\n\nYou can ask me about today's tasks, overdue work, team workload, upcoming events — or type **"add task: <title>"** to create a task right here!`,
     },
   ]);
 
@@ -194,7 +194,7 @@ export default function AIView() {
         <div>
           <h1 className="text-xl font-bold gradient-text">Workspace Assistant</h1>
           <p className="text-xs mt-0.5" style={{ color: mutedColor }}>
-            Connected to your live SnehYoga tasks, schedule &amp; team data
+            Connected to your live LeadsToSell tasks, schedule &amp; team data
           </p>
         </div>
       </div>

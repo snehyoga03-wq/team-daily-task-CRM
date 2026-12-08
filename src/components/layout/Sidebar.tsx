@@ -50,7 +50,7 @@ export default function Sidebar() {
         <AnimatePresence>
           {!sidebarCollapsed && (
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="overflow-hidden">
-              <h1 className="font-bold text-sm gradient-text whitespace-nowrap">SnehYoga Hub</h1>
+              <h1 className="font-bold text-sm gradient-text whitespace-nowrap">LeadsToSell CRM</h1>
               <p className="text-[10px] whitespace-nowrap" style={{ color: theme === 'dark' ? '#71717a' : '#6b6880' }}>Tasks &amp; Operations</p>
             </motion.div>
           )}

@@ -43,7 +43,7 @@ export default function SettingsView() {
   const handleExportJson = () => {
     const payload = {
       exportedAt: new Date().toISOString(),
-      workspace: 'SnehYoga Hub',
+      workspace: 'LeadsToSell CRM',
       tasksCount: tasks.length,
       eventsCount: events.length,
       tasks,
@@ -61,7 +61,7 @@ export default function SettingsView() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `snehyoga-workspace-export-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `leadstosell-workspace-export-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
     setExportMessage('Workspace JSON exported!');
@@ -75,10 +75,10 @@ export default function SettingsView() {
     const lines = [
       'BEGIN:VCALENDAR',
       'VERSION:2.0',
-      'PRODID:-//SnehYoga Hub//Calendar Export//EN',
+      'PRODID:-//LeadsToSell CRM//Calendar Export//EN',
       ...events.flatMap((ev) => [
         'BEGIN:VEVENT',
-        `UID:${ev.id}@snehyoga`,
+        `UID:${ev.id}@leadstosell`,
         `DTSTAMP:${formatIcsDate(ev.created_at || ev.start_time)}`,
         `DTSTART:${formatIcsDate(ev.start_time)}`,
         `DTEND:${formatIcsDate(ev.end_time)}`,
@@ -94,7 +94,7 @@ export default function SettingsView() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `snehyoga-calendar-${new Date().toISOString().slice(0, 10)}.ics`;
+    a.download = `leadstosell-calendar-${new Date().toISOString().slice(0, 10)}.ics`;
     a.click();
     URL.revokeObjectURL(url);
     setExportMessage('Calendar .ics exported!');
@@ -252,7 +252,7 @@ export default function SettingsView() {
       items: [
         {
           label: 'Workspace Name',
-          description: 'SnehYoga Hub',
+          description: 'LeadsToSell CRM',
           action: <span className="text-xs font-medium" style={{ color: mutedColor }}>Active</span>,
         },
         {

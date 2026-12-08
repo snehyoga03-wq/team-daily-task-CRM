@@ -81,7 +81,7 @@ export default function MobileDrawer() {
                   🧘
                 </div>
                 <div>
-                  <h2 className="font-bold text-sm gradient-text">SnehYoga Hub</h2>
+                  <h2 className="font-bold text-sm gradient-text">LeadsToSell CRM</h2>
                   <p className="text-[10px]" style={{ color: isDark ? '#71717a' : '#6b6880' }}>
                     Tasks &amp; Operations
                   </p>

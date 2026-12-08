@@ -1,8 +1,8 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
-  appId: 'com.snehyoga.crm',
-  appName: 'SnehYoga CRM',
+  appId: 'com.leadstosell.crm',
+  appName: 'LeadsToSell CRM',
   webDir: 'out'
 };
 
